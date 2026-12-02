@@ -55,7 +55,8 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
   }, [open]);
   // A paid provider's estimate was above the threshold: processing starts only when the user confirms (Continue).
   const [confirmed, setConfirmed] = useState<"no" | "starting" | "started" | "failed">("no");
-  const reset = () => { setFile(null); setMsg(""); setProgress(null); setSending(false); setDone(null); setFailure(null); setConfirmed("no"); };
+  const [seriesNote, setSeriesNote] = useState("");
+  const reset = () => { setFile(null); setMsg(""); setSeriesNote(""); setProgress(null); setSending(false); setDone(null); setFailure(null); setConfirmed("no"); };
   useEffect(() => { if (!open) { abort.current?.abort(); abort.current = null; reset(); setTab("file"); } }, [open]);
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
@@ -74,6 +75,28 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
     const suggestion = suggestWorld(f.name, worlds);
     setTarget(suggestion.worldId === null ? NEW_WORLD : String(suggestion.worldId));
     setNewName(suggestion.name);
+    setSeriesNote("Seri / dünya kontrol ediliyor…");
+    void fetch("/api/series-detect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: suggestion.name }),
+    }).then((r) => (r.ok ? r.json() : null)).then((det) => {
+      if (!det || typeof det !== "object") { setSeriesNote(""); return; }
+      const sw = String(det.suggested_world || "").trim();
+      if (det.matched_existing && sw) {
+        const hit = worlds.find((w) => w.name.toLowerCase() === sw.toLowerCase());
+        if (hit) setTarget(String(hit.id));
+        else { setTarget(NEW_WORLD); setNewName(sw); }
+      } else if (det.series && sw) {
+        const hit = worlds.find((w) => w.name.toLowerCase() === sw.toLowerCase());
+        if (hit) setTarget(String(hit.id));
+        else { setTarget(NEW_WORLD); setNewName(sw); }
+      }
+      const tag = det.series ? `${det.series}${det.series_index ? ` (#${det.series_index})` : ""}` : "";
+      if (det.matched_existing) setSeriesNote(`✨ Mevcut dünya eşleşti (${sw}): ${det.reason || tag}`);
+      else if (tag) setSeriesNote(`✨ ${tag}: ${det.reason || "Yeni seri dünyası önerildi."}`);
+      else setSeriesNote(det.reason || "");
+    }).catch(() => setSeriesNote(""));
   };
   const existing = worlds.find((w) => String(w.id) === target);
   const worldName = (existing ? existing.name : newName).trim();
@@ -180,6 +203,7 @@ export function AddBookDialog({ open, onClose, worlds = [], multi = false, onUpl
                 <option value={NEW_WORLD}>{WORLDS.newWorld}</option>
               </select>
               {target === NEW_WORLD && <input type="text" aria-label={WORLDS.newWorldName} value={newName} disabled={sending} onChange={(e) => setNewName(e.target.value)} />}
+              {seriesNote && <p className="hint" role="status"><strong>{seriesNote}</strong></p>}
               <p className="hint">{WORLDS.addWorldHint}</p>
             </div>
             {progress && sending && (
