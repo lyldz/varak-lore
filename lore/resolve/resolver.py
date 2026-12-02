@@ -585,6 +585,18 @@ async def _resolve_core(
     # Task 11a: every title an entity's surface forms carry ("major", "mr").
     titles: dict[str, set[str]] = {}
 
+    # Pre-embed all unique mention texts in one batched call so cloud embedders
+    # (e.g. Gemini) spend ~14 batched requests instead of ~1,000+ single calls.
+    text_vectors: dict[str, list[float]] = {}
+    all_mention_texts = list(dict.fromkeys(
+        f"{m.name} — {m.context}"
+        for m in ordered_mentions
+        if normalize_name(m.name)
+    ))
+    if all_mention_texts:
+        pre_vecs = await embed(all_mention_texts)
+        text_vectors = dict(zip(all_mention_texts, pre_vecs))
+
     # Progress (lore.progress): one step per mention, the long part of a load
     # (each may embed). Reported before each, and once more when all are done.
     for index, mention in enumerate(ordered_mentions):
@@ -881,15 +893,23 @@ async def _resolve_core(
             chosen = verdict
         elif candidates:
             # Pass 2 — embed this mention plus any not-yet-cached candidates,
-            # in one batch, then compare against same-kind candidates.
+            # using the pre-embedded batch cache first.
+            m_text = f"{mention.name} — {mention.context}"
             uncached = [cid for cid in candidates if cid not in vectors]
-            texts = [f"{mention.name} — {mention.context}"] + [
-                f"{names[cid]} — {contexts[cid]}" for cid in uncached
-            ]
-            embedded = await embed(texts)
-            vector = embedded[0]
-            for cid, vec in zip(uncached, embedded[1:]):
-                vectors[cid] = vec
+            missing_texts: list[str] = []
+            if m_text not in text_vectors:
+                missing_texts.append(m_text)
+            for cid in uncached:
+                c_text = f"{names[cid]} — {contexts[cid]}"
+                if c_text not in text_vectors and c_text not in missing_texts:
+                    missing_texts.append(c_text)
+            if missing_texts:
+                embedded = await embed(missing_texts)
+                for txt, vec in zip(missing_texts, embedded):
+                    text_vectors[txt] = vec
+            vector = text_vectors[m_text]
+            for cid in uncached:
+                vectors[cid] = text_vectors[f"{names[cid]} — {contexts[cid]}"]
 
             scored = sorted(
                 ((cosine(vector, vectors[cid]), cid) for cid in candidates),

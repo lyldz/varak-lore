@@ -1288,6 +1288,66 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         finally:
             conn.close()
 
+    @api.post("/api/series-detect")
+    async def series_detect(request: Request, config: LoreConfig = Depends(user_config)):
+        import httpx as _httpx
+        import json as _json
+        import os as _os
+        try:
+            payload = await request.json()
+        except Exception:
+            return _api_error(400, "bad_request", "invalid json")
+        title = str(payload.get("title") or "").strip()
+        author = str(payload.get("author") or "").strip()
+        if not title:
+            return _api_error(400, "bad_request", "title is required")
+        conn = open_db(config.sqlite_path)
+        try:
+            existing = [w.name for w in list_worlds(conn)]
+        finally:
+            conn.close()
+        fallback = {"series": None, "series_index": None, "suggested_world": title, "matched_existing": False, "reason": ""}
+        api_key = _os.environ.get("GEMINI_API_KEY") or _os.environ.get("GOOGLE_API_KEY") or ""
+        if not api_key:
+            return fallback
+        prompt = (
+            "Sen bir kitap serisi ve kurgusal evren uzmanısın. Aşağıdaki kitabın hangi seriye veya ortak karakter evrenine ait olduğunu belirle.\n"
+            f"Kitap adı: {title}\n"
+            f"Yazar: {author or 'Bilinmiyor'}\n"
+            f"Kullanıcının mevcut LORE dünyaları: {_json.dumps(existing, ensure_ascii=False)}\n\n"
+            "Yalnızca geçerli JSON döndür:\n"
+            '{"series": "Seri adı veya null", "series_index": 1, "suggested_world": "Önerilen dünya adı", "matched_existing": true/false, "reason": "1 kısa Türkçe cümle"}\n'
+            "Kurallar:\n"
+            "- Kitap mevcut LORE dünyalarından biriyle aynı seride/evrendeyse (ör. Bay Mercedes dünyası varken Kim Bulduysa Onundur gelirse) suggested_world olarak AYNEN o mevcut dünya adını ver ve matched_existing=true yap.\n"
+            "- Seri yoksa series=null, series_index=null, suggested_world=kitap adı, matched_existing=false yap."
+        )
+        for model in ("gemini-2.5-flash-lite", "gemini-2.5-flash"):
+            try:
+                async with _httpx.AsyncClient(timeout=15.0) as client:
+                    r = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}",
+                        json={
+                            "contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
+                        },
+                    )
+                if r.status_code != 200:
+                    continue
+                txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = _json.loads(txt)
+                if isinstance(parsed, dict):
+                    return {
+                        "series": parsed.get("series") or None,
+                        "series_index": parsed.get("series_index"),
+                        "suggested_world": (parsed.get("suggested_world") or title).strip(),
+                        "matched_existing": bool(parsed.get("matched_existing")),
+                        "reason": str(parsed.get("reason") or "").strip(),
+                        "existing_worlds": existing,
+                    }
+            except Exception:
+                continue
+        return {**fallback, "existing_worlds": existing}
+
     @api.patch("/api/worlds/{world_id}")
     def rename_a_world(world_id: int, body: WorldBody,
                        config: LoreConfig = Depends(user_config)):
