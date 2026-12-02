@@ -100,6 +100,7 @@ def parse_untrusted(path: Path, kind: str, book_id: str, checks: Limits,
                     _selftest: str | None = None) -> Parsed:
     """Check and parse `path` in a limited child process. Raises Refused."""
     limits = limits or SandboxLimits()
+    path = path.resolve()
     request = {"path": str(path), "kind": kind, "book_id": book_id,
                "checks": asdict(checks),
                "cpu": limits.cpu_seconds, "memory": limits.memory_bytes}
