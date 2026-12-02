@@ -1319,6 +1319,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             '{"series": "Seri adı veya null", "series_index": 1, "suggested_world": "Önerilen dünya adı", "matched_existing": true/false, "reason": "1 kısa Türkçe cümle"}\n'
             "Kurallar:\n"
             "- Kitap mevcut LORE dünyalarından biriyle aynı seride/evrendeyse (ör. Bay Mercedes dünyası varken Kim Bulduysa Onundur gelirse) suggested_world olarak AYNEN o mevcut dünya adını ver ve matched_existing=true yap.\n"
+            "- Kitap Türkçe ise `series` alanını HER ZAMAN Türkiye'de bilinen kısa Türkçe seri adıyla yaz (ör. 'The Housemaid' yerine 'Hizmetçi', 'Bill Hodges Trilogy' yerine 'Bill Hodges', 'Robert Langdon'). Sonuna 'Serisi', 'Üçlemesi', 'Series' gibi ekler KOYMA ki serinin tüm kitapları birebir aynı adla eşleşsin.\n"
             "- Seri yoksa series=null, series_index=null, suggested_world=kitap adı, matched_existing=false yap."
         )
         from lore.inference.gemini import DEFAULT_MODELS as _GEMINI_MODELS
