@@ -100,15 +100,15 @@ class OllamaProvider:
             vectors: list[list[float]] = []
             for start in range(0, len(payload_texts), _EMBED_BATCH_SIZE):
                 batch = payload_texts[start:start + _EMBED_BATCH_SIZE]
-                for attempt in range(5):
+                for attempt in range(8):
                     response = await self._embed_client.post(
                         "/embeddings",
                         json={"model": model, "input": batch, "dimensions": EMBED_DIM},
                     )
-                    if response.status_code in (429, 502, 503, 504) and attempt < 4:
+                    if response.status_code in (429, 502, 503, 504) and attempt < 7:
                         retry_after = response.headers.get("retry-after")
-                        wait_s = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else (2.0 ** attempt)
-                        await asyncio.sleep(min(wait_s, 30.0))
+                        wait_s = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else min(65.0, 5.0 * (attempt + 1))
+                        await asyncio.sleep(min(wait_s, 65.0))
                         continue
                     response.raise_for_status()
                     data_rows = response.json()["data"]
