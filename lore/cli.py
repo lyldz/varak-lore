@@ -160,6 +160,8 @@ def _embedding_check(config) -> tuple[str, bool, str]:
     name = config.extraction.embed_model_ollama
     if base := config.ollama.embed_base_url:
         key = os.environ.get("LORE_EMBED_API_KEY")
+        if not key and "generativelanguage.googleapis.com" in base:
+            key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         try:
             listed = httpx.get(f"{base.rstrip('/')}/models", timeout=10,
                                headers={"Authorization": f"Bearer {key}"} if key else None)
@@ -167,7 +169,7 @@ def _embedding_check(config) -> tuple[str, bool, str]:
             served = {m.get("id", "") for m in listed.json().get("data", [])}
         except Exception as exc:  # noqa: BLE001 - reported, not raised
             return "embeddings", False, f"could not list {base}'s models: {exc}"
-        if name in served:
+        if name in served or f"models/{name}" in served:
             return "embeddings", True, f"{name} on {base}"
         return "embeddings", False, f"{base} does not serve {name}"
     try:

@@ -21,6 +21,7 @@ states or clearly implies.
 
 Rules:
 - Use the entity's fullest name as written in the passage.
+- For agglutinative languages (such as Turkish), always normalize proper names to their base/nominative form without case or possessive suffixes (e.g. "Raskolnikov", not "Raskolnikov'un" or "Raskolnikov'a").
 - Prefer these predicates when one fits: {predicates}. Otherwise use a short \
 SCREAMING_SNAKE_CASE verb phrase.
 - `evidence` must be a verbatim span copied from the passage that supports the \

@@ -282,6 +282,8 @@ story. Every sentence lists the numbers of the facts it uses, in `claims`.
 - Write as a direct reply to the question, in natural prose, not as a
   restatement of each fact. Combine related facts into one sentence where
   the facts support it.
+- Always write the answer in the same language as the Question (e.g. if the
+  Question is in Turkish, answer in natural Turkish).
 - If the facts do not answer a part of the question, do not pretend they
   do: put that part's number in `unanswered` and write no sentence for it.
 - The first sentence answers the first part the facts do answer.

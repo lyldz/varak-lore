@@ -1860,7 +1860,75 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
     api.add_middleware(RequestId)
 
     hosts, origins = allowed_hosts(host, port), allowed_origins(host, port, dev)
+    extra_hosts = allowed_hosts_from_env()
+    if extra_hosts:
+        hosts = hosts | extra_hosts
+    extra_origins = {
+        o.strip().rstrip("/")
+        for o in os.environ.get("LORE_ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    }
+    if extra_origins:
+        origins = origins | extra_origins
     inner = api
+    api_token = os.environ.get("LORE_API_TOKEN", "").strip()
+    if api_token and auth_ctx is None:
+        import hmac
+        from urllib.parse import parse_qs
+
+        class _ApiTokenGuard:
+            def __init__(self, app_inner, token: str):
+                self._app = app_inner
+                self._token = token
+
+            async def __call__(self, scope, receive, send):
+                if scope.get("type") != "http":
+                    await self._app(scope, receive, send)
+                    return
+                method = scope.get("method", "GET").upper()
+                path = scope.get("path", "")
+                if method == "OPTIONS" or path == "/healthz":
+                    await self._app(scope, receive, send)
+                    return
+                hdrs = {k.lower(): v.decode("latin1") for k, v in scope.get("headers", [])}
+                supplied = ""
+                auth_hdr = hdrs.get(b"authorization", "")
+                if auth_hdr.lower().startswith("bearer "):
+                    supplied = auth_hdr[7:].strip()
+                if not supplied:
+                    supplied = hdrs.get(b"x-lore-token", "").strip()
+                if not supplied:
+                    cookie_hdr = hdrs.get(b"cookie", "")
+                    for part in cookie_hdr.split(";"):
+                        k, _, v = part.strip().partition("=")
+                        if k == "lore_api_token":
+                            supplied = v.strip()
+                            break
+                qs = parse_qs(scope.get("query_string", b"").decode("latin1"))
+                query_token = (qs.get("token") or [""])[0].strip()
+                set_cookie = False
+                if query_token and hmac.compare_digest(query_token, self._token):
+                    supplied = query_token
+                    set_cookie = True
+                if path.startswith("/api/") and not (supplied and hmac.compare_digest(supplied, self._token)):
+                    resp = JSONResponse({"error": "unauthorized"}, status_code=401)
+                    await resp(scope, receive, send)
+                    return
+                if set_cookie:
+                    async def _send_with_cookie(message):
+                        if message.get("type") == "http.response.start":
+                            headers = list(message.get("headers", []))
+                            headers.append((
+                                b"set-cookie",
+                                f"lore_api_token={self._token}; Path=/; HttpOnly; SameSite=Lax".encode("latin1"),
+                            ))
+                            message = {**message, "headers": headers}
+                        await send(message)
+                    await self._app(scope, receive, _send_with_cookie)
+                    return
+                await self._app(scope, receive, send)
+
+        inner = _ApiTokenGuard(inner, api_token)
     if auth_ctx is not None:
         # The public address (LORE_BASE_URL) is the one more host and origin
         # this server answers; anything else is still refused.

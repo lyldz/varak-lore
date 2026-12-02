@@ -1,6 +1,7 @@
 """Local Ollama provider — structured output via /api/chat `format` schema."""
 from __future__ import annotations
 
+import asyncio
 import os
 
 import httpx
@@ -10,6 +11,25 @@ from lore.config import OllamaConfig
 from lore.db.lance_store import EMBED_DIM
 from lore.extract.schemas import MAX_OUTPUT_TOKENS
 from lore.inference.base import ProviderOutputError
+
+_EMBED_BATCH_SIZE = 80
+_NOMIC_PREFIXES = ("search_document: ", "search_query: ")
+
+
+def _resolve_embed_api_key(embed_base_url: str) -> str | None:
+    key = os.environ.get("LORE_EMBED_API_KEY")
+    if key:
+        return key
+    if "generativelanguage.googleapis.com" in embed_base_url:
+        return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    return None
+
+
+def _strip_nomic_prefix(text: str) -> str:
+    for prefix in _NOMIC_PREFIXES:
+        if text.startswith(prefix):
+            return text[len(prefix):]
+    return text
 
 # A raw response within ~5% of this many characters is plausibly a
 # truncated MAX_OUTPUT_TOKENS-token completion rather than a malformed
@@ -27,7 +47,7 @@ class OllamaProvider:
         self._model = config.model
         self._client = httpx.AsyncClient(base_url=config.host, timeout=timeout)
         if config.embed_base_url:
-            key = os.environ.get("LORE_EMBED_API_KEY")
+            key = _resolve_embed_api_key(config.embed_base_url)
             self._embed_client = httpx.AsyncClient(
                 base_url=config.embed_base_url, timeout=timeout,
                 headers={"Authorization": f"Bearer {key}"} if key else None)
@@ -68,15 +88,32 @@ class OllamaProvider:
             raise ProviderOutputError(message, raw_output=content) from exc
 
     async def embed(self, texts: list[str], model: str) -> list[list[float]]:
+        if not texts:
+            return []
         if self._embed_client is not None:
-            # The stores' vectors are EMBED_DIM wide; a Matryoshka model
-            # truncates to it on the server.
-            response = await self._embed_client.post(
-                "/embeddings",
-                json={"model": model, "input": texts, "dimensions": EMBED_DIM})
-            response.raise_for_status()
-            rows = sorted(response.json()["data"], key=lambda row: row["index"])
-            vectors = [row["embedding"] for row in rows]
+            # Strip nomic-specific task prefixes when calling non-nomic cloud models
+            # (e.g. Gemini gemini-embedding-001) and batch to stay within API limits.
+            payload_texts = (
+                texts if "nomic" in model.lower()
+                else [_strip_nomic_prefix(t) for t in texts]
+            )
+            vectors: list[list[float]] = []
+            for start in range(0, len(payload_texts), _EMBED_BATCH_SIZE):
+                batch = payload_texts[start:start + _EMBED_BATCH_SIZE]
+                for attempt in range(5):
+                    response = await self._embed_client.post(
+                        "/embeddings",
+                        json={"model": model, "input": batch, "dimensions": EMBED_DIM},
+                    )
+                    if response.status_code in (429, 502, 503, 504) and attempt < 4:
+                        retry_after = response.headers.get("retry-after")
+                        wait_s = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else (2.0 ** attempt)
+                        await asyncio.sleep(min(wait_s, 30.0))
+                        continue
+                    response.raise_for_status()
+                    rows = sorted(response.json()["data"], key=lambda row: row["index"])
+                    vectors.extend(row["embedding"] for row in rows)
+                    break
         else:
             response = await self._client.post(
                 "/api/embed", json={"model": model, "input": texts}
