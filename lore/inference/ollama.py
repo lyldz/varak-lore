@@ -111,7 +111,8 @@ class OllamaProvider:
                         await asyncio.sleep(min(wait_s, 30.0))
                         continue
                     response.raise_for_status()
-                    rows = sorted(response.json()["data"], key=lambda row: row["index"])
+                    data_rows = response.json()["data"]
+                    rows = [row for _, row in sorted(enumerate(data_rows), key=lambda pair: pair[1].get("index", pair[0]))]
                     vectors.extend(row["embedding"] for row in rows)
                     break
         else:
