@@ -1321,7 +1321,8 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             "- Kitap mevcut LORE dünyalarından biriyle aynı seride/evrendeyse (ör. Bay Mercedes dünyası varken Kim Bulduysa Onundur gelirse) suggested_world olarak AYNEN o mevcut dünya adını ver ve matched_existing=true yap.\n"
             "- Seri yoksa series=null, series_index=null, suggested_world=kitap adı, matched_existing=false yap."
         )
-        for model in ("gemini-2.5-flash-lite", "gemini-2.5-flash"):
+        from lore.inference.gemini import DEFAULT_MODELS as _GEMINI_MODELS
+        for model in _GEMINI_MODELS:
             try:
                 async with _httpx.AsyncClient(timeout=15.0) as client:
                     r = await client.post(
