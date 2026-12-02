@@ -1906,7 +1906,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                             supplied = v.strip()
                             break
                 qs = parse_qs(scope.get("query_string", b"").decode("latin1"))
-                query_token = (qs.get("token") or [""])[0].strip()
+                query_token = "".join((qs.get("token") or [""])[0].split())
                 if query_token and hmac.compare_digest(query_token, self._token):
                     # Set cookie and redirect to clean URL so token isn't left in address bar
                     headers = [
