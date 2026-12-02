@@ -196,8 +196,10 @@ def _check_loopback(host: str) -> None:
     """
     if host.lower() == "localhost":
         return
+    import os
     try:
-        loopback = ipaddress.ip_address(host).is_loopback
+        addr = ipaddress.ip_address(host)
+        loopback = addr.is_loopback or (addr.is_private and bool(os.environ.get("LORE_API_TOKEN", "").strip()))
     except ValueError:  # a hostname, a bracketed IPv6, or ""
         loopback = False
     if not loopback:
