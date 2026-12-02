@@ -5,263 +5,226 @@ export interface Msg { text: string; retry?: boolean; command?: string; settings
 export const OLLAMA_START = "CUDA_VISIBLE_DEVICES=-1 OLLAMA_VULKAN=0 ~/.local/ollama/bin/ollama serve";
 
 export const STEP_LABEL: Record<StepName, string> = {
-  split: "Splitting the question", seeds: "Finding starting entities", search: "Searching the graph",
-  rank: "Ranking passages", write: "Writing the answer", compose: "Writing the answer in prose", check: "Checking claims against passages",
+  split: "Soru parçalara ayrılıyor", seeds: "Başlangıç varlıkları bulunuyor", search: "Bilgi ağı taranıyor",
+  rank: "Pasajlar sıralanıyor", write: "Cevap yazılıyor", compose: "Cevap düzenleniyor", check: "İddialar pasajlarla doğrulanıyor",
 };
 
 export const STAGE_LABEL: Record<string, string> = {
-  chunk: "Splitting into passages", extract: "Reading passages", load: "Building the graph",
-  remove: "Taking it out of the graph", reassign: "Changing its world",
-  disambiguate: "Merging duplicate entities", beats: "Finding story beats", codex: "Writing entity profiles", ready: "Finishing up",
+  chunk: "Pasajlara ayrılıyor", extract: "Pasajlar okunuyor", load: "Bilgi ağı kuruluyor",
+  remove: "Ağdan çıkarılıyor", reassign: "Dünya değiştiriliyor",
+  disambiguate: "Aynı isimler birleştiriliyor", beats: "Olay akışı çıkarılıyor", codex: "Varlık profilleri yazılıyor", ready: "Tamamlanıyor",
 };
 
 // Deep answers: the Deep dive toggle, the sectioned answer and its steps.
 export const DEEP = {
-  toggleLabel: "Deep dive",
-  options: { auto: "Auto", deep: "On", focused: "Off" } as Record<Depth, string>,
+  toggleLabel: "Derin analiz",
+  options: { auto: "Otomatik", deep: "Açık", focused: "Kapalı" } as Record<Depth, string>,
   toggleHint: {
-    auto: "LORE decides whether a question needs a long, sectioned answer.",
-    deep: "Every question gets a long, sectioned answer.",
-    focused: "Every question gets a short answer.",
+    auto: "LORE sorunun uzun, bölümlü bir cevap gerektirip gerektirmediğine kendisi karar verir.",
+    deep: "Her soru için uzun ve bölümlü bir analiz hazırlanır.",
+    focused: "Her soru için kısa ve öz bir cevap verilir.",
   } as Record<Depth, string>,
-  costNote: "A deep answer can take a few dozen requests to your AI provider.",
-  contents: "Contents",
-  writing: "Writing…",
-  claimsOnly: "Showing the checked facts; the written section didn't pass verification.",
-  // An interpretive answer's short answer: the block at the top, one sentence per interpretive part.
-  shortAnswer: "Short answer",
-  // The one muted line that ends an answer with sections that failed or found nothing (they are not shown).
-  unwritten: (n: number) => `${n} ${n === 1 ? "section" : "sections"} couldn't be written`,
-  skipped: { budget: "Not written: the request limit for one answer was reached.",
-    reserve: "Not written: the rest of today's allowance is kept for answering other questions.",
-    stopped: "Not written: you stopped the answer." },
-  requests: "Requests used",
-  requestCount: (n: number) => `${n} ${n === 1 ? "request" : "requests"}`,
+  costNote: "Derin bir analiz yapay zeka sağlayıcından birkaç düzine istek harcayabilir.",
+  contents: "İçindekiler",
+  writing: "Yazılıyor…",
+  claimsOnly: "Doğrulanan gerçekler gösteriliyor; yazılan bölüm doğrulamadan geçemedi.",
+  shortAnswer: "Kısa cevap",
+  unwritten: (n: number) => `${n} bölüm yazılamadı`,
+  skipped: { budget: "Yazılmadı: tek cevap için istek sınırına ulaşıldı.",
+    reserve: "Yazılmadı: bugünkü kalan hak diğer sorular için ayrıldı.",
+    stopped: "Yazılmadı: cevabı durdurdun." },
+  requests: "Kullanılan istek",
+  requestCount: (n: number) => `${n} istek`,
 };
 
 export const STEPS_DEEP = {
-  plan: "Planning the sections",
-  // A recap: the story's span gathered in order (its chapters and story beats) before its sections are written.
-  recap: "Gathering the story so far, in order",
-  section: (n: number, heading: string | null) => heading ? `Section ${n}: ${heading}` : `Section ${n}`,
+  plan: "Bölümler planlanıyor",
+  recap: "Hikâye sırayla toplanıyor",
+  section: (n: number, heading: string | null) => heading ? `Bölüm ${n}: ${heading}` : `Bölüm ${n}`,
   group: (question: string) => question,
-  // The steps panel once the answer has landed: one line that opens it.
   summary: (parts: number, sections: number, seconds: number) =>
-    ["How this was found", `${parts} ${parts === 1 ? "part" : "parts"}`,
-      ...(sections > 0 ? [`${sections} ${sections === 1 ? "section" : "sections"}`] : []), `${seconds} s`].join(" \u00b7 "),
-  // The list of the question's parts and, for an interpretive part, the lenses it was looked at through.
-  splitLabel: "Question split into",
-  split: (parts: number) => `Question split into \u00b7 ${parts} ${parts === 1 ? "part" : "parts"}`,
-  lensLabel: "looked at:",
-  // The mark of a section that could not be written, or was not written (budget, or nothing found).
-  failed: "couldn't be written",
-  skipped: "not written",
+    ["Nasıl bulundu", `${parts} parça`,
+      ...(sections > 0 ? [`${sections} bölüm`] : []), `${seconds} sn`].join(" \u00b7 "),
+  splitLabel: "Soru şu parçalara ayrıldı",
+  split: (parts: number) => `Soru ayrıldı \u00b7 ${parts} parça`,
+  lensLabel: "incelenen açı:",
+  failed: "yazılamadı",
+  skipped: "yazılmadı",
   lensDetail: (entities: number, relationships: number) =>
-    `${entities} ${entities === 1 ? "entity" : "entities"} \u00b7 ${relationships} relationships`,
-  partsLabel: "Parts of the question",
+    `${entities} varlık \u00b7 ${relationships} ilişki`,
+  partsLabel: "Sorunun parçaları",
 };
 
-// "A, B and C".
+// "A, B ve C".
 const listOf = (items: string[]) =>
-  items.length <= 2 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  items.length <= 2 ? items.join(" ve ") : `${items.slice(0, -1).join(", ")} ve ${items[items.length - 1]}`;
 
-// The reading progress: the header control, its list of books, the line under it and the note an answer carries.
-// Books still being processed: not searchable until processing reaches the load stage. The ask box warns before a
-// question (from the Library's book status), and an answer that found nothing says which book, how far it got and
-// when it continues, from the answer's `processing` list (lore/query/processing.py).
 export const PROCESSING = {
-  // The server's empty answer in a scope that also has ready books starts with `readyEmptyServer` (READY_EMPTY in
-  // lore/query/processing.py, character for character); the chat then leads with `readyEmpty`.
   readyEmptyServer: "The books that are ready don't contain enough to answer that.",
-  readyEmpty: "The books that are ready don\u2019t contain enough to answer that.",
-  // "(969 of 1,051 parts read)": the reading stage; any other stage is named with its count.
-  partsRead: (done: number, total: number) => `${done.toLocaleString("en")} of ${total.toLocaleString("en")} parts read`,
+  readyEmpty: "Hazır olan kitaplarda bunu cevaplamaya yetecek bilgi yok.",
+  partsRead: (done: number, total: number) => `${done.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")} parça okundu`,
   stageCount: (label: string, done: number, total: number) =>
-    `${label}, ${done.toLocaleString("en")} of ${total.toLocaleString("en")}`,
+    `${label}, ${done.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")}`,
   stillBeing: (progress: string | null) =>
-    `is still being processed${progress ? ` (${progress})` : ""}, so it can\u2019t be searched yet.`,
-  notStarted: "hasn\u2019t been processed yet, so it can\u2019t be searched.",
-  running: "It is processing now.",
-  // The same wording as the Library's paused row (LIBRARY.resumesAfter).
-  resumesAfter: (time: string, left: string) => `LORE will continue automatically after ${time} (your time) \u2014 in ${left}.`,
-  resumingSoon: "LORE will continue it shortly.",
-  pausedKey: "It is paused until your AI provider\u2019s key is fixed in Settings.",
-  failed: "Its processing stopped with an error: press Retry in the Library.",
-  paused: "It is paused: press Continue in the Library.",
-  askAgain: (n: number) => (n === 1 ? "Ask again when it\u2019s ready." : "Ask again when they\u2019re ready."),
-  // Under an answer the ready books gave: the unready ones were not searched.
-  leftOut: "is still being processed, so this answer leaves it out.",
-  noteLabel: "Books still being processed",
-  // The ask box, before a question: "Les Misérables is still being processed, so questions about it will work once
-  // it's ready (969/1,051)."
+    `hâlâ işleniyor${progress ? ` (${progress})` : ""}, bu yüzden henüz aranamıyor.`,
+  notStarted: "henüz işlenmediği için aranamıyor.",
+  running: "Şu an işleniyor.",
+  resumesAfter: (time: string, left: string) => `LORE ${time} sonrasında (${left} içinde) otomatik devam edecek.`,
+  resumingSoon: "LORE birazdan devam edecek.",
+  pausedKey: "Ayarlar'da yapay zeka API anahtarı düzeltilene kadar duraklatıldı.",
+  failed: "İşleme hata ile durdu: Kütüphane'den Tekrar Dene'ye bas.",
+  paused: "Duraklatıldı: Kütüphane'den Devam Et'e bas.",
+  askAgain: (_n: number) => "Hazır olunca tekrar sorabilirsin.",
+  leftOut: "hâlâ işlendiği için bu cevapta yer almadı.",
+  noteLabel: "Hâlâ işlenen kitaplar",
   askOne: (progress: string | null) =>
-    `is still being processed, so questions about it will work once it\u2019s ready${progress ? ` (${progress})` : ""}.`,
-  askOneNotStarted: "hasn\u2019t been processed yet, so questions about it will work once it is.",
-  askMany: (n: number) => `${n} books are still being processed, so questions about them will work once they\u2019re ready:`,
-  askCount: (done: number, total: number) => `${done.toLocaleString("en")}/${total.toLocaleString("en")}`,
+    `hâlâ işleniyor; tamamlanınca bu kitap hakkında soru sorabileceksin${progress ? ` (${progress})` : ""}.`,
+  askOneNotStarted: "henüz işlenmedi; işlenince soru sorabileceksin.",
+  askMany: (n: number) => `${n} kitap hâlâ işleniyor; tamamlanınca haklarında soru sorabileceksin:`,
+  askCount: (done: number, total: number) => `${done.toLocaleString("tr-TR")}/${total.toLocaleString("tr-TR")}`,
 };
 
 export const POSITION = {
-  label: "Reading progress",
-  heading: (world: string) => `Your progress \u00b7 ${world}`,
-  allWorlds: "All worlds",
-  states: { finished: "Finished", reading: "Reading", not_started: "Not started" } as Record<"finished" | "reading" | "not_started", string>,
-  // A book's place in its series, under its title (the series is not named again when the world bears its name).
-  seriesTag: (series: string, index: number, sameAsWorld: boolean) => (sameAsWorld ? `Book ${index}` : `${series} · book ${index}`),
-  chapterLabel: "Chapter",
-  chapterLabelFor: (title: string) => `Chapter you have reached in ${title}`,
-  chapterOption: (n: number, heading?: string | null) => (n === 0 ? "Before chapter 1" : heading ? `${n} \u00b7 ${heading}` : `${n}`),
-  forced: "Later in the series than the book you\u2019re reading.",
+  label: "Okuma ilerlemesi",
+  heading: (world: string) => `İlerlemen \u00b7 ${world}`,
+  allWorlds: "Tüm dünyalar",
+  states: { finished: "Bitti", reading: "Okunuyor", not_started: "Başlanmadı" } as Record<"finished" | "reading" | "not_started", string>,
+  seriesTag: (series: string, index: number, sameAsWorld: boolean) => (sameAsWorld ? `Kitap ${index}` : `${series} · kitap ${index}`),
+  chapterLabel: "Bölüm",
+  chapterLabelFor: (title: string) => `${title} kitabında geldiğin bölüm`,
+  chapterOption: (n: number, heading?: string | null) => (n === 0 ? "1. bölümden önce" : heading ? `${n} \u00b7 ${heading}` : `${n}`),
+  forced: "Seride şu an okuduğun kitaptan daha ileride.",
   filled: (parts: { title: string; state: "finished" | "reading" | "not_started" }[]) => {
     const by = (s: "finished" | "not_started") => parts.filter((p) => p.state === s).map((p) => p.title);
-    const said = [by("finished").length ? `${listOf(by("finished"))} as finished` : "",
-      by("not_started").length ? `${listOf(by("not_started"))} as not started` : ""].filter(Boolean);
-    return `Following the series order, also marked ${said.join("; ")}.`;
+    const said = [by("finished").length ? `${listOf(by("finished"))} bitti` : "",
+      by("not_started").length ? `${listOf(by("not_started"))} başlanmadı` : ""].filter(Boolean);
+    return `Seri sırasına göre ayrıca işaretlendi: ${said.join("; ")}.`;
   },
-  // The line under the list: what LORE uses.
-  lead: "LORE only uses what you\u2019ve read.",
+  lead: "LORE yalnızca okuduğun yere kadar olan metni kullanır.",
   stopAt: (places: { chapter: number; title: string }[]) =>
-    `Answers, graph and profiles stop at ${listOf(places.map((p) => (p.chapter === 0 ? `the start of ${p.title}` : `chapter ${p.chapter} of ${p.title}`)))}.`,
-  leaveOut: (titles: string[]) => `Answers, graph and profiles leave out ${listOf(titles)}.`,
-  usesAll: "LORE uses all of these books.",
-  usesNone: "Nothing is used until you start a book.",
-  // The top-bar control.
-  chapterBadge: (n: number, title: string) => (n === 0 ? `Start \u00b7 ${title}` : `Ch. ${n} \u00b7 ${title}`),
+    `Cevaplar, grafik ve profiller şurada durur: ${listOf(places.map((p) => (p.chapter === 0 ? `${p.title} (başlangıç)` : `${p.title} (${p.chapter}. bölüm)`)))}.`,
+  leaveOut: (titles: string[]) => `Cevaplar, grafik ve profiller bunları dışarıda bırakır: ${listOf(titles)}.`,
+  usesAll: "LORE bu kitapların tamamını kullanıyor.",
+  usesNone: "Bir kitaba başlayana kadar hiçbir metin kullanılmaz.",
+  chapterBadge: (n: number, title: string) => (n === 0 ? `Başlangıç \u00b7 ${title}` : `Böl. ${n} \u00b7 ${title}`),
   more: (k: number) => `+${k}`,
-  allRead: "All read",
-  someRead: (finished: number, total: number) => `${finished} of ${total} read`,
-  buttonLabel: (summary: string) => `Reading progress: ${summary}`,
-  // The ask box: one question with everything.
-  spoilerToggle: "Show spoilers for this question",
-  // An empty answer the reading position held back: the books further on answer it.
-  ahead: "You haven\u2019t reached the part of the book that answers this yet. Tick \u201cShow spoilers for this question\u201d to see it anyway.",
-  spoilerOn: "This question uses every book, past your progress. It goes back to your progress after.",
-  noteLabel: "Reading position note",
-  summaryHidden: "The summary covers the whole story, so it is hidden while a reading position is on. These are the statements from what you have read.",
-  loading: "Loading\u2026",
-  failed: "Your progress could not be saved.",
-  loadFailed: "Your progress could not be loaded.",
-  noBooks: "This world has no books yet.",
+  allRead: "Hepsi okundu",
+  someRead: (finished: number, total: number) => `${finished} / ${total} okundu`,
+  buttonLabel: (summary: string) => `Okuma ilerlemesi: ${summary}`,
+  spoilerToggle: "Bu soru için spoiler'ları göster",
+  ahead: "Kitapta bu sorunun cevabının geçtiği yere henüz gelmedin. Yine de görmek için “Bu soru için spoiler'ları göster” kutusunu işaretle.",
+  spoilerOn: "Bu soru tüm kitabı (okuma ilerlemenin ötesini) kullanır. Sonrasında tekrar kaldığın yere döner.",
+  noteLabel: "Okuma konumu notu",
+  summaryHidden: "Özet tüm hikâyeyi kapsadığı için okuma konumu açıkken gizlendi. Aşağıda yalnızca okuduğun kısımdan bilgiler yer alıyor.",
+  loading: "Yükleniyor\u2026",
+  failed: "İlerlemen kaydedilemedi.",
+  loadFailed: "İlerlemen yüklenemedi.",
+  noBooks: "Bu dünyada henüz kitap yok.",
 };
 
 export const WORLDS = {
-  selectLabel: "World", all: "All worlds",
-  legendLabel: "Worlds",
+  selectLabel: "Dünya", all: "Tüm dünyalar",
+  legendLabel: "Dünyalar",
   nodeLabel: (name: string, world: string) => `${name} \u00b7 ${world}`,
-  newWorld: "New world\u2026", newWorldName: "New world name",
-  addWorldLabel: "World for this book",
-  addWorldHint: "Books in one world share characters and places; books in different worlds never mix.",
- 
-  noBooksInWorld: "No books in this world yet.",
-  ungrouped: "No world",
-  series: (names: string[]) => `Series: ${names.join(", ")}`,
-  groupLabel: (name: string) => `World ${name}`,
-  moveOpen: "Move to world\u2026",
-  moveOpenLabel: (title: string) => `Move ${title} to another world`,
-  moveTargetLabel: (title: string) => `World to move ${title} to`,
+  newWorld: "Yeni dünya\u2026", newWorldName: "Yeni dünya adı",
+  addWorldLabel: "Bu kitabın dünyası",
+  addWorldHint: "Aynı dünyadaki kitaplar karakter ve mekânları paylaşır; farklı dünyalar birbirine karışmaz.",
+
+  noBooksInWorld: "Bu dünyada henüz kitap yok.",
+  ungrouped: "Dünyasız",
+  series: (names: string[]) => `Seri: ${names.join(", ")}`,
+  groupLabel: (name: string) => `Dünya: ${name}`,
+  moveOpen: "Başka dünyaya taşı\u2026",
+  moveOpenLabel: (title: string) => `${title} kitabını başka dünyaya taşı`,
+  moveTargetLabel: (title: string) => `${title} kitabının taşınacağı dünya`,
   moveConfirm: (title: string, world: string, isNew: boolean) =>
-    `Move \u201c${title}\u201d to ${isNew ? "a new world named " : "the world "}\u201c${world}\u201d? It is taken out of the graph and loaded into that world from the saved reading, which costs no new extraction. While it moves, questions can't use this book.`,
-  moveConfirmButton: "Confirm move", moveCancel: "Cancel",
-  moveSame: "That book is already in this world.",
-  moveFailed: "Couldn't start the move.",
-  rename: "Rename", renameLabel: (name: string) => `Rename world ${name}`,
-  renameInput: (name: string) => `New name for world ${name}`,
-  save: "Save", cancel: "Cancel",
-  delete: "Delete", deleteLabel: (name: string) => `Delete world ${name}`,
-  deleteConfirm: (name: string) => `Delete the empty world \u201c${name}\u201d?`,
-  deleteConfirmButton: "Delete world", deleteFailed: "Couldn't delete the world.",
-  changeFailed: "That change didn't go through.",
+    `“${title}” kitabı ${isNew ? "yeni oluşturulan " : ""}“${world}” dünyasına taşınsın mı? Kayıtlı okuma verisi kullanıldığı için yeni API isteği harcanmaz.`,
+  moveConfirmButton: "Taşımayı onayla", moveCancel: "İptal",
+  moveSame: "Bu kitap zaten bu dünyada.",
+  moveFailed: "Taşıma başlatılamadı.",
+  rename: "Yeniden adlandır", renameLabel: (name: string) => `${name} dünyasını yeniden adlandır`,
+  renameInput: (name: string) => `${name} için yeni ad`,
+  save: "Kaydet", cancel: "İptal",
+  delete: "Sil", deleteLabel: (name: string) => `${name} dünyasını sil`,
+  deleteConfirm: (name: string) => `Boş olan “${name}” dünyası silinsin mi?`,
+  deleteConfirmButton: "Dünyayı sil", deleteFailed: "Dünya silinemedi.",
+  changeFailed: "Değişiklik kaydedilemedi.",
 };
 
-// A step's time estimate, rounded on purpose ("~5 min", "~1 h"). null: nothing measured yet, so no invented precision.
 function duration(seconds: number | null): string {
-  if (seconds == null) return "a few minutes";
-  if (seconds < 60) return "under a minute";
+  if (seconds == null) return "birkaç dakika";
+  if (seconds < 60) return "1 dakikadan az";
   const min = seconds / 60;
-  if (min < 10) return `~${Math.max(1, Math.round(min))} min`;
-  if (min < 55) return `~${Math.round(min / 5) * 5} min`;
+  if (min < 10) return `~${Math.max(1, Math.round(min))} dk`;
+  if (min < 55) return `~${Math.round(min / 5) * 5} dk`;
   const h = Math.round((seconds / 3600) * 2) / 2;
-  return `~${h % 1 ? h.toFixed(1) : h.toFixed(0)} h`;
+  return `~${h % 1 ? h.toFixed(1) : h.toFixed(0)} sa`;
 }
 
 export const LIBRARY = {
-  open: "Books", manage: "Manage library\u2026", title: "Library", close: "Close", loading: "Loading the library…", empty: "No books yet.",
-  unreachable: "LORE isn't reachable. Check that `lore ui` is still running.",
-  ready: "Ready", paused: "Paused", failed: "Failed", unprocessed: "Not processed yet",
+  open: "Kitaplar", manage: "Kütüphaneyi yönet\u2026", title: "Kütüphane", close: "Kapat", loading: "Kütüphane yükleniyor…", empty: "Henüz kitap yok.",
+  unreachable: "LORE sunucusuna ulaşılamıyor. Servisin çalıştığını kontrol et.",
+  ready: "Hazır", paused: "Duraklatıldı", failed: "Hata", unprocessed: "Henüz işlenmedi",
   stage: (stage: string) => STAGE_LABEL[stage] ?? stage,
-  // A running job's stage and the provider it runs on: "Reading passages · Claude".
   stageOn: (stage: string, provider: string) => `${STAGE_LABEL[stage] ?? stage} · ${provider}`,
-  progress: (done: number, total: number) => `${done.toLocaleString("en")} / ${total.toLocaleString("en")}`,
-  // A step that can't count its work yet (moving a book out of the graph, a load before it knows its mentions).
-  slowStep: "This step can take a while on CPU.",
-  // The step list under a running book: "Step 4 of 6 · Writing entity profiles · ~50 min left".
+  progress: (done: number, total: number) => `${done.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")}`,
+  slowStep: "Bu adım CPU üzerinde biraz zaman alabilir.",
   stepOf: (step: number, of: number, label: string, left: string | null) =>
-    `Step ${step} of ${of} \u00b7 ${label}${left ? ` \u00b7 ${left}` : ""}`,
-  stepsLabel: "All steps",
-  stepDone: "done",
-  stepSkipped: "skipped",
-  stepCount: (done: number, total: number) => `${done.toLocaleString("en")} / ${total.toLocaleString("en")}`,
+    `Adım ${step}/${of} \u00b7 ${label}${left ? ` \u00b7 ${left}` : ""}`,
+  stepsLabel: "Tüm adımlar",
+  stepDone: "tamam",
+  stepSkipped: "atlandı",
+  stepCount: (done: number, total: number) => `${done.toLocaleString("tr-TR")} / ${total.toLocaleString("tr-TR")}`,
   duration,
-  // The whole: the known part, and "plus a few minutes" when some step has no estimate. null: nothing known.
   left: (seconds: number | null, unknown: boolean) =>
-    seconds == null ? null : `${duration(seconds)} left${unknown ? " (plus a few minutes)" : ""}`,
-  progressLabel: (stage: string) => `${STAGE_LABEL[stage] ?? stage} progress`,
-  continuesAfter: (time: string, left: string) => `Continues after ${time} (your time) \u2014 in ${left}`,
-  // The server resumes the book by itself: the reader need not come back to press Continue.
+    seconds == null ? null : `${duration(seconds)} kaldı${unknown ? " (+ birkaç dk)" : ""}`,
+  progressLabel: (stage: string) => `${STAGE_LABEL[stage] ?? stage} ilerlemesi`,
+  continuesAfter: (time: string, left: string) => `${time} sonrasında (${left} içinde) devam eder`,
   resumesAfter: (time: string, left: string) =>
-    `LORE will continue automatically after ${time} (your time) \u2014 in ${left}.`,
-  // A short pause (the provider could not be reached, or a per-minute limit): Continue may go now.
-  resumesSoon: (left: string) => `LORE will continue automatically in ${left}, or press Continue to try now.`,
-  inHM: (mins: number) => `${Math.floor(mins / 60)}h ${mins % 60}m`,
-  // Gemini's free tier, when today's requests won't cover the book: "About 2 h of work. Gemini's free daily limit runs
-  // out about 600 parts in, so it should finish tomorrow around 10:00 (your time). LORE continues automatically."
+    `LORE ${time} sonrasında (${left} içinde) otomatik devam edecek.`,
+  resumesSoon: (left: string) => `LORE ${left} içinde otomatik devam edecek; hemen denemek için Devam Et'e basabilirsin.`,
+  inHM: (mins: number) => `${Math.floor(mins / 60)} sa ${mins % 60} dk`,
   freeTier: (work: string | null, runsOutAt: number | null, finish: string) =>
-    `${work ? `About ${work.replace(/^~/, "")} of work. ` : ""}Gemini\u2019s free daily limit runs out `
-    + `${runsOutAt !== null ? `about ${runsOutAt.toLocaleString("en")} parts in` : "before it\u2019s done"}, `
-    + `so it should finish ${finish}. LORE continues automatically.`,
-  finishTomorrowAt: (time: string) => `tomorrow around ${time} (your time)`,
-  finishTomorrow: (part: "morning" | "afternoon" | "evening") => `tomorrow ${part}`,
-  finishToday: (time: string) => `around ${time} (your time)`,
-  finishInDays: (days: number) => `in about ${days} days`,
-  roughGuess: " (a rough guess)",
-  // An empty library on a server that has the sample book: one click adds it, already processed.
-  sampleLead: "Not sure where to start? Add a sample book, ready to explore and ask about.",
-  addSample: "Add the sample book", addingSample: "Adding\u2026",
-  sampleFailed: "Couldn't add the sample book.",
-  // The book a new account starts with, tagged in the Library so it is clear LORE put it there.
-  sampleTag: "Sample",
-  sampleTagHint: "A sample book LORE added for you to explore. Your own books sit alongside it.",
-  // A free classic's origin, linked to its page on gutenberg.org.
-  gutenbergSource: "Source: Project Gutenberg",
-  gutenbergSourceLabel: (title: string) => `\u201c${title}\u201d on Project Gutenberg (opens in a new tab)`,
-  // Shown on arrival while the library holds the sample book, until dismissed.
-  sampleNotice: (title: string) => `We've added ${title} to your library so you can explore LORE right away: ask it a question or click around the graph.`,
-  sampleNoticeAdd: "Add your own books any time with + Add book.",
-  sampleNoticeLabel: "The sample book",
-  sampleNoticeAddButton: "Add a book",
-  sampleNoticeDismiss: "Got it",
-  continue: "Continue", retry: "Retry", process: "Process",
-  action: (verb: string, title: string) => `${verb} ${title}`,
-  pausedDefault: "Paused until the daily allowance resets.",
-  pausedKey: "Paused: your AI provider's key needs attention.",
-  failedDefault: "Processing failed.",
-  startFailed: "Couldn't start processing.",
-  // Deleting a book: confirmed first, refused while it is processed.
-  deleteBook: "Delete book",
-  deleteBookLabel: (title: string) => `Delete ${title}`,
+    `${work ? `Yaklaşık ${work.replace(/^~/, "")} sürer. ` : ""}Ücretsiz Gemini günlük limiti `
+    + `${runsOutAt !== null ? `yaklaşık ${runsOutAt.toLocaleString("tr-TR")}. parçada` : "bitmeden"} dolabilir; `
+    + `tahmini bitiş: ${finish}. LORE otomatik devam eder.`,
+  finishTomorrowAt: (time: string) => `yarın ${time} civarı`,
+  finishTomorrow: (part: "morning" | "afternoon" | "evening") => `yarın ${{ morning: "sabah", afternoon: "öğleden sonra", evening: "akşam" }[part]}`,
+  finishToday: (time: string) => `bugün ${time} civarı`,
+  finishInDays: (days: number) => `yaklaşık ${days} gün içinde`,
+  roughGuess: " (tahmini)",
+  sampleLead: "Nereden başlayacağını bilmiyor musun? Hemen keşfetmek için örnek kitap ekleyebilirsin.",
+  addSample: "Örnek kitap ekle", addingSample: "Ekleniyor\u2026",
+  sampleFailed: "Örnek kitap eklenemedi.",
+  sampleTag: "Örnek",
+  sampleTagHint: "LORE'un keşfetmen için eklediği örnek kitap.",
+  gutenbergSource: "Kaynak: Project Gutenberg",
+  gutenbergSourceLabel: (title: string) => `Project Gutenberg'de “${title}” (yeni sekmede açılır)`,
+  sampleNotice: (title: string) => `Hemen deneyebilmen için ${title} kitabını ekledik: soru sorabilir veya grafiğe tıklayabilirsin.`,
+  sampleNoticeAdd: "Kendi kitaplarını istediğin zaman + Kitap ekle ile yükleyebilirsin.",
+  sampleNoticeLabel: "Örnek kitap",
+  sampleNoticeAddButton: "Kitap ekle",
+  sampleNoticeDismiss: "Anladım",
+  continue: "Devam Et", retry: "Tekrar Dene", process: "İşle",
+  action: (verb: string, title: string) => `${title}: ${verb}`,
+  pausedDefault: "Günlük istek hakkı yenilenene kadar duraklatıldı.",
+  pausedKey: "Duraklatıldı: yapay zeka API anahtarını kontrol et.",
+  failedDefault: "İşleme başarısız oldu.",
+  startFailed: "İşleme başlatılamadı.",
+  deleteBook: "Kitabı sil",
+  deleteBookLabel: (title: string) => `${title} kitabını sil`,
   deleteBookConfirm: (title: string) =>
-    `Delete \u201c${title}\u201d? This can't be undone. To have it back, you'd upload it and process it again.`,
-  deleteBookConfirmButton: "Delete book", deleteBookCancel: "Cancel", deletingBook: "Deleting\u2026",
-  deleteBookBusy: "Can't delete it while it's being processed.",
-  deleteBookFailed: "Couldn't delete the book.",
+    `“${title}” silinsin mi? Bu işlem geri alınamaz; geri getirmek için kitabı yeniden yükleyip işlemen gerekir.`,
+  deleteBookConfirmButton: "Kitabı sil", deleteBookCancel: "İptal", deletingBook: "Siliniyor\u2026",
+  deleteBookBusy: "İşlenmekte olan kitap silinemez.",
+  deleteBookFailed: "Kitap silinemedi.",
   gemini: (used: number, limit: number, reserve: number, internals: boolean) =>
-    `${internals ? "Gemini requests" : "Question allowance"} today: ${used} of ${limit} used \u00b7 ${reserve} kept for answering questions`,
-  // Claude, OpenAI or a paid Gemini plan: tokens instead of the free tier's requests. `tokens` null: not counted (local).
+    `Bugünkü ${internals ? "Gemini istekleri" : "soru hakkı"}: ${used} / ${limit} kullanıldı \u00b7 ${reserve} tanesi soru-cevap için ayrıldı`,
   metered: (provider: string, tokens: number | null, usd: number | null, cap: number | null) =>
-    tokens == null ? `${provider} \u00b7 billed to your own account`
-      : `${provider} \u00b7 today: ${tokens.toLocaleString("en")} tokens`
-        + (usd != null ? ` (about $${usd > 0 && usd < 0.01 ? "0.01" : usd.toFixed(2)})` : "")
-        + (cap ? ` \u00b7 daily cap ${cap.toLocaleString("en")}` : ""),
+    tokens == null ? `${provider} \u00b7 kendi hesabından faturalandırılır`
+      : `${provider} \u00b7 bugün: ${tokens.toLocaleString("tr-TR")} token`
+        + (usd != null ? ` (yaklaşık $${usd > 0 && usd < 0.01 ? "0.01" : usd.toFixed(2)})` : "")
+        + (cap ? ` \u00b7 günlük sınır ${cap.toLocaleString("tr-TR")}` : ""),
 };
 
 // A graph link's label (graphView.ts): each relationship with its count, the rest as "+k", and both directions.
@@ -273,45 +236,42 @@ export const EDGE_LABEL = {
 };
 
 export const UI = {
-  askPlaceholder: "Ask about your books…",
-  ask: "Ask",
-  // While an answer streams the Ask button is Stop (Esc in the ask box does the same).
-  stop: "Stop",
-  stopHint: "Stop this answer (Esc)",
-  // The answer has all arrived but is still being drawn: nothing left to stop, so the button shows it whole.
-  showAnswer: "Show answer",
-  showAnswerHint: "The answer is ready: show it all now (Esc)",
-  stopped: "Stopped",
-  stoppedNote: "You stopped this answer. Ask again to continue.",
-  noBooks: "Pick at least one book to see its part of the graph.",
-  refusal: "The books don't contain enough to answer that. The graph shows where LORE looked.",
-  evidence: (n: number) => `Evidence (${n} ${n === 1 ? "claim" : "claims"})`,
-  unanswered: "The passages found don't answer:",
-  readingNote: "A reading of the cited facts, not a direct statement from the book.",
-  counterNote: "The strongest case for the other side, drawn from the cited facts: an interpretation, not a statement from the book.",
-  limitNote: "What the passages found can't settle.",
-  // The label above a run of interpretive sentences (readings, the other side, and what the books leave open).
-  kindLabel: { reading: "LORE's reading", counter: "The other side", limit: "What the books don't settle" },
-  proseFallback: "Showing the checked facts; the written answer didn't pass verification.",
-  partial: (parts: string[]) => `Not found in the books: ${parts.join("; ")}`,
-  showingEdges: (shown: number, total: number) => `Showing ${shown} of ${total} relationships`,
-  graphIdle: "Evidence graph",
-  overviewStage: "Library overview · your most-connected characters, places and groups",
-  overviewHint: "Ask a question to see the part of the graph LORE searched.",
-  emptyIntro: "Ask a question about your books. LORE answers with quotes from the text and shows the graph it searched.",
-  examplesLabel: "Try one of these",
-  legendStart: "Starting entity",
-  legendPart: (n: number) => `Part ${n}`,
-  legendKinds: [["--k-character", "Character"], ["--k-place", "Place"], ["--k-faction", "Group"], ["--k-object", "Object"],
-    ["--k-concept", "Concept"], ["--k-event", "Event"], ["--k-other", "Other"]] as const,
-  legendCited: "Cited",
-  fitGraph: "Fit to view",
-  answeredIn: (seconds: number) => `Answered in ${seconds.toFixed(1)}s · cited relationships glow`,
-  ingestHint: "Run this in a terminal on the machine running LORE:",
-  ingestWorldNote: "The command asks you to confirm before it creates a new world.",
-  mcpNotRunning: "HTTP server not running",
-  mcpRunning: "HTTP server running",
-  wrongFileType: (name: string) => `${name} is not an EPUB or PDF. Choose a .epub or .pdf file.`,
+  askPlaceholder: "Kitapların hakkında soru sor…",
+  ask: "Sor",
+  stop: "Durdur",
+  stopHint: "Cevabı durdur (Esc)",
+  showAnswer: "Cevabı göster",
+  showAnswerHint: "Cevap hazır: tamamını göster (Esc)",
+  stopped: "Durduruldu",
+  stoppedNote: "Bu cevabı durdurdun. Devam etmek için tekrar sor.",
+  noBooks: "Grafiğini görmek için en az bir kitap seç.",
+  refusal: "Kitaplarda bunu cevaplamaya yetecek bilgi yok. Grafik LORE'un baktığı yerleri gösterir.",
+  evidence: (n: number) => `Kanıt (${n} iddia)`,
+  unanswered: "Bulunan pasajlar şunları cevaplamıyor:",
+  readingNote: "Alıntılanan gerçeklerden çıkarılan bir yorum; kitapta doğrudan yazan bir ifade değil.",
+  counterNote: "Alıntılanan gerçeklerden çıkarılan karşı görüş: bir yorum, doğrudan kitap ifadesi değil.",
+  limitNote: "Bulunan pasajların netleştiremediği kısım.",
+  kindLabel: { reading: "LORE'un yorumu", counter: "Diğer bakış açısı", limit: "Kitapların açık bıraktığı" },
+  proseFallback: "Doğrulanan gerçekler gösteriliyor; yazılı cevap doğrulamadan geçemedi.",
+  partial: (parts: string[]) => `Kitaplarda bulunamadı: ${parts.join("; ")}`,
+  showingEdges: (shown: number, total: number) => `${total} ilişkiden ${shown} tanesi gösteriliyor`,
+  graphIdle: "Kanıt grafiği",
+  overviewStage: "Kütüphane özeti · en çok bağlantılı karakterler, mekânlar ve gruplar",
+  overviewHint: "LORE'un taradığı grafik bölümünü görmek için bir soru sor.",
+  emptyIntro: "Kitapların hakkında bir soru sor. LORE metinden alıntılarla cevaplar ve taradığı ilişki grafiğini gösterir.",
+  examplesLabel: "Şunlardan birini dene",
+  legendStart: "Başlangıç varlığı",
+  legendPart: (n: number) => `Parça ${n}`,
+  legendKinds: [["--k-character", "Karakter"], ["--k-place", "Mekân"], ["--k-faction", "Grup"], ["--k-object", "Nesne"],
+    ["--k-concept", "Kavram"], ["--k-event", "Olay"], ["--k-other", "Diğer"]] as const,
+  legendCited: "Alıntılı",
+  fitGraph: "Ekrana sığdır",
+  answeredIn: (seconds: number) => `${seconds.toFixed(1)} sn içinde cevaplandı · alıntılı ilişkiler vurgulu`,
+  ingestHint: "LORE'un çalıştığı makinede terminalde çalıştır:",
+  ingestWorldNote: "Komut yeni bir dünya oluşturmadan önce onay ister.",
+  mcpNotRunning: "HTTP sunucusu çalışmıyor",
+  mcpRunning: "HTTP sunucusu çalışıyor",
+  wrongFileType: (name: string) => `${name} bir EPUB veya PDF değil. .epub veya .pdf dosyası seç.`,
 };
 
 // Adding a book in the browser (AddBookDialog, web/src/upload.ts).
@@ -338,96 +298,93 @@ export const geminiKeyHint = (value: string): string | null =>
   value.trim() !== "" && !value.trim().startsWith("AIza") ? GEMINI_GUIDE.notAGeminiKey : null;
 
 export const UPLOAD = {
-  title: "Add a book",
-  drop: "Drop an EPUB or PDF here", dropOr: "or click to choose a file",
-  limits: "EPUB or PDF, up to 50 MB. Add only books you own.",
+  title: "Kitap ekle",
+  drop: "EPUB veya PDF dosyasını buraya bırak", dropOr: "veya dosya seçmek için dokun",
+  limits: "EPUB veya PDF, en fazla 50 MB. Yalnızca sahip olduğun kitapları ekle.",
   chosen: (name: string, bytes: number) => `${name} \u00b7 ${formatSize(bytes)}`,
-  upload: "Upload", uploading: "Uploading\u2026", checking: "Checking the book\u2026",
-  cancel: "Cancel", close: "Close", another: "Add another book",
-  progressLabel: "Upload progress",
-  progress: (loaded: number, total: number) => `${formatSize(loaded)} of ${formatSize(total)}`,
-  intro: "LORE splits the book into passages, then extracts characters, places and relationships.",
-  started: "Processing started",
-  waitingTitle: "Book added",
+  upload: "Yükle", uploading: "Yükleniyor\u2026", checking: "Kitap kontrol ediliyor\u2026",
+  cancel: "İptal", close: "Kapat", another: "Başka kitap ekle",
+  progressLabel: "Yükleme ilerlemesi",
+  progress: (loaded: number, total: number) => `${formatSize(loaded)} / ${formatSize(total)}`,
+  intro: "LORE kitabı pasajlara ayırır, ardından karakterleri, mekânları ve ilişkileri çıkarır.",
+  started: "İşleme başladı",
+  waitingTitle: "Kitap eklendi",
   next: {
-    processing: "LORE is reading the book now. Its progress shows in the Library.",
-    queued: "The book is in the queue and starts shortly. Its progress shows in the Library.",
-    busy: "Another book is being processed. When it is done, press Continue on this one in the Library.",
-    waiting: (time: string) => `Today's allowance is used up, so the book waits. Press Continue in the Library after ${time} (your time).`,
-    waitingCap: (time: string) => `Your daily token cap is reached, so the book waits. Press Continue in the Library after ${time} (your time).`,
+    processing: "LORE kitabı şu an okuyor. İlerlemeyi Kütüphane'den izleyebilirsin.",
+    queued: "Kitap sıraya alındı ve birazdan başlayacak. İlerlemeyi Kütüphane'den izleyebilirsin.",
+    busy: "Başka bir kitap işleniyor. O bitince Kütüphane'den bu kitap için Devam Et'e bas.",
+    waiting: (time: string) => `Bugünkü günlük limit doldu. ${time} sonrasında Kütüphane'den devam eder.`,
+    waitingCap: (time: string) => `Günlük token sınırına ulaşıldı. ${time} sonrasında Kütüphane'den devam eder.`,
   },
-  // A book today's free Gemini requests won't cover: its size, and when it should be ready.
   bigBook: (parts: number, when: string, sample: boolean) =>
-    `This is a big book (about ${parts.toLocaleString("en")} parts). On Gemini\u2019s free tier it should be ready ${when};`
-    + ` LORE keeps going on its own${sample ? ", and you can explore the sample book meanwhile" : ""}.`,
-  addedTo: (title: string, world: string | null) => world ? `\u201c${title}\u201d is in the world \u201c${world}\u201d.` : `\u201c${title}\u201d is in your library.`,
-  openLibrary: "Open it in the Library",
-  startFailed: "Processing couldn't start. Press Continue on the book in the Library.",
-  terminal: "Or add it from the terminal",
-  tooBig: (name: string) => `${name} is larger than 50 MB.`,
+    `Bu büyük bir kitap (yaklaşık ${parts.toLocaleString("tr-TR")} parça). Ücretsiz Gemini katmanında tahmini bitiş: ${when};`
+    + ` LORE kendisi devam eder${sample ? ", bu sırada örnek kitabı keşfedebilirsin" : ""}.`,
+  addedTo: (title: string, world: string | null) => world ? `“${title}” kitabı “${world}” dünyasına eklendi.` : `“${title}” kütüphanene eklendi.`,
+  openLibrary: "Kütüphanede aç",
+  startFailed: "İşleme başlatılamadı. Kütüphane'den Devam Et'e bas.",
+  terminal: "Veya terminalden ekle",
+  tooBig: (name: string) => `${name} dosyası 50 MB'dan büyük.`,
 };
 
 // The Add book dialog's "Free classics" tab: public-domain books from Project Gutenberg (lore.gutenberg).
 export const CLASSICS = {
-  tabsLabel: "Where the book comes from",
-  tabFile: "Your file", tabClassics: "Free classics",
-  intro: "Public-domain books from Project Gutenberg, free to read and to add.",
-  searchLabel: "Search free classics by title or author",
-  searchPlaceholder: "Title or author, e.g. Frankenstein",
-  search: "Search", searching: "Searching\u2026",
-  languageLabel: "Language", anyLanguage: "Any language",
-  worldLabel: "World for the book you add",
-  worldPerBook: "A new world named after the book",
-  results: (n: number) => n === 1 ? "1 book found" : `${n} books found`,
-  noResults: "No free classics match that. Try fewer words or another spelling.",
-  preparing: "The free classics catalogue is being prepared. Try again in a minute or two.",
-  unavailable: "Project Gutenberg's catalogue can't be reached right now. Try again later.",
-  failed: "The search didn't go through. Try again.",
-  add: "Add", adding: "Adding\u2026",
-  addLabel: (title: string) => `Add \u201c${title}\u201d to your library`,
-  fetching: (title: string) => `Fetching \u201c${title}\u201d from Project Gutenberg and checking it\u2026`,
-  // A slow mirror can take minutes: the bytes so far, of the total when the mirror says it.
+  tabsLabel: "Kitap kaynağı",
+  tabFile: "Dosyan", tabClassics: "Ücretsiz klasikler",
+  intro: "Project Gutenberg'den ücretsiz, telifsiz klasikler.",
+  searchLabel: "Ücretsiz klasiklerde başlık veya yazar ara",
+  searchPlaceholder: "Başlık veya yazar, ör. Frankenstein",
+  search: "Ara", searching: "Aranıyor\u2026",
+  languageLabel: "Dil", anyLanguage: "Herhangi bir dil",
+  worldLabel: "Eklenen kitabın dünyası",
+  worldPerBook: "Kitabın adıyla yeni bir dünya",
+  results: (n: number) => `${n} kitap bulundu`,
+  noResults: "Eşleşen klasik bulunamadı. Daha az kelimeyle dene.",
+  preparing: "Klasikler kataloğu hazırlanıyor. 1–2 dakika sonra tekrar dene.",
+  unavailable: "Project Gutenberg kataloğuna şu an ulaşılamıyor.",
+  failed: "Arama tamamlanamadı. Tekrar dene.",
+  add: "Ekle", adding: "Ekleniyor\u2026",
+  addLabel: (title: string) => `“${title}” kitabını kütüphanene ekle`,
+  fetching: (title: string) => `“${title}” Project Gutenberg'den indiriliyor ve kontrol ediliyor\u2026`,
   received: (received: string, total: string | null) =>
-    total ? `${received} of ${total} received` : `${received} received`,
-  fetchLabel: "Download progress",
-  checking: "Downloaded. Checking the book\u2026",
-  source: "Source: Project Gutenberg",
-  sourceLabel: (title: string) => `\u201c${title}\u201d on Project Gutenberg (opens in a new tab)`,
+    total ? `${received} / ${total} indirildi` : `${received} indirildi`,
+  fetchLabel: "İndirme ilerlemesi",
+  checking: "İndirildi. Kitap kontrol ediliyor\u2026",
+  source: "Kaynak: Project Gutenberg",
+  sourceLabel: (title: string) => `Project Gutenberg'de “${title}” (yeni sekmede açılır)`,
   byline: (authors: string[], language: string) => [authors.join(", "), language].filter(Boolean).join(" \u00b7 "),
-  unknownAuthor: "Unknown author",
-  note: "LORE keeps the book exactly as Project Gutenberg publishes it, its licence included.",
+  unknownAuthor: "Bilinmeyen yazar",
+  note: "LORE kitabı Project Gutenberg'de yayımlandığı hâliyle saklar.",
 };
 
 const UPLOAD_ERRORS: Record<string, string> = {
-  too_large: "That file is larger than 50 MB.",
-  not_a_book: "That file isn't a readable EPUB or PDF. A scanned PDF with no text can't be read either.",
-  unsafe_file: "That file's structure looks unsafe, so it was refused. Try a fresh copy of the book.",
-  encrypted: "That book is locked (DRM or a password). Add a copy without protection.",
-  too_complex: "That book is too large or complex to read safely. Try a different copy.",
-  too_many_pages: "That PDF has too many pages to process.",
-  too_many_books: "Your library is full. Remove a book before adding another.",
-  daily_limit: "You've added as many books as you can today. Try again tomorrow.",
-  rate_limited: "Too many uploads in a short time. Wait an hour and try again.",
-  already_added: "That book is already in your library.",
-  busy: "Another upload is still in progress. Wait for it to finish.",
-  key_required: "Connect your AI provider before adding books.",
-  key_invalid: "Your AI provider refused your API key. Replace it to carry on.",
-  bad_upload: "The upload didn't arrive whole. Try again.",
-  unknown_world: "That world no longer exists. Choose another.",
-  invalid_world: "That world name can't be used. Choose another.",
-  unreachable: "LORE isn't reachable. Check your connection and try again.",
-  forbidden: "This page isn't allowed to upload. Reload it and try again.",
-  unauthorized: "Your session has ended. Sign in again.",
-  aborted: "The upload was cancelled.",
-  // Free classics (POST /api/classics/add).
-  not_in_catalogue: "That book isn't in the free classics catalogue.",
-  not_on_mirror: "That book has no EPUB edition to add. Try another edition.",
-  mirror_unavailable: "Project Gutenberg's mirror didn't answer. Try again in a while.",
-  catalogue_preparing: "The free classics catalogue is still being prepared. Try again in a minute or two.",
+  too_large: "Dosya 50 MB'dan büyük.",
+  not_a_book: "Bu dosya okunabilir bir EPUB veya PDF değil. Metin içermeyen taranmış PDF'ler okunamaz.",
+  unsafe_file: "Dosya yapısı güvenli görünmediği için reddedildi. Başka bir kopya dene.",
+  encrypted: "Bu kitap şifreli veya DRM korumalı. Korumasız bir kopya yükle.",
+  too_complex: "Bu kitap güvenli işlemek için çok büyük veya karmaşık.",
+  too_many_pages: "Bu PDF'te işlenemeyecek kadar fazla sayfa var.",
+  too_many_books: "Kütüphanen dolu. Yeni kitap eklemeden önce bir kitap sil.",
+  daily_limit: "Bugünkü kitap ekleme sınırına ulaştın. Yarın tekrar dene.",
+  rate_limited: "Kısa sürede çok fazla yükleme yaptın. Biraz bekleyip tekrar dene.",
+  already_added: "Bu kitap zaten kütüphanende mevcut.",
+  busy: "Başka bir yükleme devam ediyor. Bitmesini bekle.",
+  key_required: "Kitap eklemeden önce yapay zeka sağlayıcını bağla.",
+  key_invalid: "Yapay zeka sağlayıcın API anahtarını reddetti. Ayarlar'dan yenile.",
+  bad_upload: "Yükleme tam ulaşmadı. Tekrar dene.",
+  unknown_world: "Bu dünya artık yok. Başka bir dünya seç.",
+  invalid_world: "Bu dünya adı kullanılamaz. Başka bir ad dene.",
+  unreachable: "LORE sunucusuna ulaşılamıyor. Bağlantını kontrol et.",
+  forbidden: "Bu sayfadan yükleme izni yok. Sayfayı yenileyip tekrar dene.",
+  unauthorized: "Oturumun sona erdi. Tekrar giriş yap.",
+  aborted: "Yükleme iptal edildi.",
+  not_in_catalogue: "Bu kitap ücretsiz klasikler kataloğunda yok.",
+  not_on_mirror: "Bu kitabın EPUB sürümü bulunamadı.",
+  mirror_unavailable: "Project Gutenberg sunucusu yanıt vermedi. Biraz sonra dene.",
+  catalogue_preparing: "Katalog hâlâ hazırlanıyor. 1–2 dakika sonra dene.",
 };
 
 export function uploadError(error: ApiError): string {
-  return UPLOAD_ERRORS[error.code] ?? "The upload didn't go through. Try again.";
+  return UPLOAD_ERRORS[error.code] ?? "Yükleme tamamlanamadı. Tekrar dene.";
 }
 
 function formatSize(bytes: number): string {
@@ -437,137 +394,119 @@ function formatSize(bytes: number): string {
 
 // Example questions for the empty chat, filled with the library's most-connected entities (see examples.ts).
 export const EXAMPLES = {
-  connected: (a: string, b: string) => `How is ${a} connected to ${b}?`,
-  about: (a: string) => `Tell me about ${a}`,
-  place: (p: string) => `What happens in ${p}?`,
-  group: (g: string) => `What part does ${g} play in the story?`,
+  connected: (a: string, b: string) => `${a} ile ${b} arasındaki bağlantı nedir?`,
+  about: (a: string) => `${a} hakkında bilgi ver`,
+  place: (p: string) => `${p} mekanında neler oluyor?`,
+  group: (g: string) => `${g} hikâyede nasıl bir rol oynuyor?`,
 };
 
-// The graph explorer: the graph pane's modes, the entity and edge panels, search, paths and filters.
-const nth = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const pretty = (p: string) => p.toLowerCase().replace(/_/g, " ");
 export const EXPLORE = {
-  modeLabel: "Graph view", modeAnswer: "This answer", modeLibrary: "Library",
-  panelLabel: "Entity", edgeLabel: "Relationship", close: "Close", back: "Back",
-  expand: "Expand neighbours", expanding: "Expanding\u2026", expandFailed: "Couldn't load the neighbours.",
-  loading: "Loading\u2026", failed: "Couldn't load that.",
-  tabsLabel: "Entity details",
-  tabs: { profile: "Profile", timeline: "Timeline", relations: "Relationships", ask: "Ask" },
-  startingEntity: "starting entity",
-  // Profile
-  noProfile: "No profile yet for this entity.",
-  noProfileHint: "Showing the facts found in the graph instead.",
-  rawFactsTitle: "Facts in the graph",
-  noFacts: "No facts found for this entity.",
+  modeLabel: "Grafik görünümü", modeAnswer: "Bu cevap", modeLibrary: "Kütüphane",
+  panelLabel: "Varlık", edgeLabel: "İlişki", close: "Kapat", back: "Geri",
+  expand: "Komşuları genişlet", expanding: "Genişletiliyor\u2026", expandFailed: "Komşular yüklenemedi.",
+  loading: "Yükleniyor\u2026", failed: "Yüklenemedi.",
+  tabsLabel: "Varlık ayrıntıları",
+  tabs: { profile: "Profil", timeline: "Kronoloji", relations: "İlişkiler", ask: "Sor" },
+  startingEntity: "başlangıç varlığı",
+  noProfile: "Bu varlık için henüz profil yok.",
+  noProfileHint: "Bunun yerine grafikte bulunan gerçekler gösteriliyor.",
+  rawFactsTitle: "Grafikteki gerçekler",
+  noFacts: "Bu varlık için kayıtlı gerçek yok.",
   counts: (c: { beats: number; relations: number; chapters: number }) =>
-    [nth(c.beats, "event", "events"), nth(c.relations, "connection", "connections"), nth(c.chapters, "chapter", "chapters")].join(" \u00b7 "),
+    [`${c.beats} olay`, `${c.relations} bağlantı`, `${c.chapters} bölüm`].join(" \u00b7 "),
   aspect: (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " "),
-  // Passages (quote chips)
-  chip: (book: string, chapter: number) => `${book} ch.${chapter}`,
-  chipLabel: (book: string, chapter: number) => `Open the passage from ${book}, chapter ${chapter}`,
-  passageLoading: "Loading the passage\u2026", passageFailed: "Couldn't load the passage.",
-  passageSource: (title: string | null, chapter: number) => `${title ?? "Book"} \u00b7 chapter ${chapter}`,
-  // Timeline
-  noBeats: "No story events recorded for this entity.",
-  chapter: (n: number) => `Chapter ${n}`,
+  chip: (book: string, chapter: number) => `${book} böl.${chapter}`,
+  chipLabel: (book: string, chapter: number) => `${book}, ${chapter}. bölüm pasajını aç`,
+  passageLoading: "Pasaj yükleniyor\u2026", passageFailed: "Pasaj yüklenemedi.",
+  passageSource: (title: string | null, chapter: number) => `${title ?? "Kitap"} \u00b7 ${chapter}. bölüm`,
+  noBeats: "Bu varlık için kayıtlı olay yok.",
+  chapter: (n: number) => `Bölüm ${n}`,
   beatKind: (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1).replace(/_/g, " "),
-  withOthers: "With",
-  openEntity: (name: string) => `Open ${name}`,
-  // Relationships
-  noRelations: "No relationships recorded for this entity.",
+  withOthers: "Birlikte",
+  openEntity: (name: string) => `${name} profilini aç`,
+  noRelations: "Bu varlık için kayıtlı ilişki yok.",
   predicateLabel: (p: { predicate: string; count: number; direction: "out" | "in" }) =>
     `${p.direction === "in" ? "\u2190 " : ""}${pretty(p.predicate)}${p.count > 1 ? ` \u00d7${p.count}` : ""}${p.direction === "out" ? " \u2192" : ""}`,
   chapterSpan: (a: string, b: string) => (a === b ? a : `${a} \u2013 ${b}`),
-  showEdge: (a: string, b: string) => `Show how ${a} and ${b} are connected`,
-  // Ask
-  askIntro: "Ask LORE about this entity. Each question is answered from the books.",
-  askCost: "Uses your AI provider: requests from Gemini's free allowance, or tokens on a paid plan.",
-  askCostDeep: "Uses your AI provider: a deep answer can take a few dozen requests.",
-  askBusy: "LORE is still answering the previous question.",
-  deepDive: (name: string) => `Deep dive on ${name}`,
-  change: (name: string) => `How does ${name} change across the story?`,
-  role: (name: string) => `What role does ${name} play?`,
-  relationship: (a: string, b: string) => `How does the relationship between ${a} and ${b} develop?`,
-  // Edge view
-  edgeBetween: (a: string, b: string) => `${a} and ${b}`,
-  noEdges: "No relationships recorded between these two.",
+  showEdge: (a: string, b: string) => `${a} ile ${b} arasındaki bağı göster`,
+  askIntro: "Bu varlık hakkında LORE'a sor. Her soru kitaplardan alıntıyla cevaplanır.",
+  askCost: "Yapay zeka sağlayıcını kullanır: ücretsiz Gemini hakkından veya ücretli plandan.",
+  askCostDeep: "Derin analiz birkaç düzine istek harcayabilir.",
+  askBusy: "LORE önceki soruyu hâlâ cevaplıyor.",
+  deepDive: (name: string) => `${name} hakkında derin analiz`,
+  change: (name: string) => `${name} hikâye boyunca nasıl değişiyor?`,
+  role: (name: string) => `${name} nasıl bir rol oynuyor?`,
+  relationship: (a: string, b: string) => `${a} ile ${b} arasındaki ilişki nasıl gelişiyor?`,
+  edgeBetween: (a: string, b: string) => `${a} ve ${b}`,
+  noEdges: "Bu ikisi arasında kayıtlı ilişki yok.",
   edgeStatement: (subject: string, predicate: string, object: string) => `${subject} ${pretty(predicate)} ${object}`,
-  // Search
-  searchLabel: "Find an entity", searchPlaceholder: "Find an entity\u2026", searchResults: "Matching entities",
-  noMatches: "No entity matches that.", searching: "Searching\u2026",
-  matchedAlias: (alias: string) => `also called ${alias}`,
-  // Connect
-  connect: "Connect to\u2026", connectLabel: "Connect this entity to another", connectPick: "Find the second entity",
-  connectCancel: "Cancel", connecting: "Looking for a connection\u2026",
-  pathTitle: (from: string, to: string) => `${from} to ${to}`,
-  pathHops: (n: number) => nth(n, "step", "steps"),
-  pathNone: (from: string, to: string) => `No connection found between ${from} and ${to} within 4 steps.`,
-  pathTimedOut: "The search took too long. Try a closer pair.",
-  pathFailed: "Couldn't look for a connection.",
-  pathSame: "That is the same entity.",
-  clearPath: "Clear path", pathLabel: "Connection",
-  hop: (n: number) => `Step ${n}`,
-  // Filters
-  filters: "Filters", filtersLabel: "Graph filters", kindsLabel: "Show kinds", booksLabel: "Show books",
-  filtersActive: (n: number) => `Filters (${n} hidden)`,
-  resetFilters: "Show everything",
-  kindLabel: { Character: "Character", Place: "Place", Faction: "Group", Object: "Object", Concept: "Concept", Event: "Event" } as Record<string, string>,
-  filteredOut: (nodes: number) => `${nth(nodes, "entity", "entities")} hidden by filters`,
-  // The "uncategorized" relationships (the extractor's catch-all), hidden unless this chip is pressed.
-  linksLabel: "Show links", uncategorized: "Uncategorized",
-  uncategorizedHint: (n: number) => `${nth(n, "relationship", "relationships")} the extractor could not name`,
-  // A big answer's graph: focused on what the answer cites, or everything its search found.
-  focusLabel: "Graph detail",
-  focused: "Focused",
-  showAll: (total: number) => `Show all ${total}`,
-  focusAgain: (shown: number) => `Focus (${shown})`,
-  focusedHint: (shown: number, total: number) => `Showing the ${shown} entities the answer rests on, of ${total}`,
-  fullHint: "Showing everything the search found",
-  // A section picked in the answer's contents (or scrolled to): its part of the graph stands out.
-  sectionShown: (heading: string) => `Section: ${heading}`,
+  searchLabel: "Varlık ara", searchPlaceholder: "Varlık ara\u2026", searchResults: "Eşleşen varlıklar",
+  noMatches: "Eşleşen varlık bulunamadı.", searching: "Aranıyor\u2026",
+  matchedAlias: (alias: string) => `diğer adı: ${alias}`,
+  connect: "Bağ bul\u2026", connectLabel: "Bu varlığı başkasıyla bağla", connectPick: "İkinci varlığı ara",
+  connectCancel: "İptal", connecting: "Bağlantı aranıyor\u2026",
+  pathTitle: (from: string, to: string) => `${from} → ${to}`,
+  pathHops: (n: number) => `${n} adım`,
+  pathNone: (from: string, to: string) => `${from} ile ${to} arasında 4 adım içinde bağlantı bulunamadı.`,
+  pathTimedOut: "Arama çok uzun sürdü. Daha yakın iki kişi dene.",
+  pathFailed: "Bağlantı aranamadı.",
+  pathSame: "Aynı varlığı seçtin.",
+  clearPath: "Yolu temizle", pathLabel: "Bağlantı",
+  hop: (n: number) => `Adım ${n}`,
+  filters: "Filtreler", filtersLabel: "Grafik filtreleri", kindsLabel: "Türleri göster", booksLabel: "Kitapları göster",
+  filtersActive: (n: number) => `Filtreler (${n} gizli)`,
+  resetFilters: "Hepsini göster",
+  kindLabel: { Character: "Karakter", Place: "Mekân", Faction: "Grup", Object: "Nesne", Concept: "Kavram", Event: "Olay" } as Record<string, string>,
+  filteredOut: (nodes: number) => `${nodes} varlık filtreyle gizlendi`,
+  linksLabel: "Bağları göster", uncategorized: "Kategorisiz",
+  uncategorizedHint: (n: number) => `Adlandırılamayan ${n} ilişki`,
+  focusLabel: "Grafik detayı",
+  focused: "Odaklı",
+  showAll: (total: number) => `Tümünü göster (${total})`,
+  focusAgain: (shown: number) => `Odaklan (${shown})`,
+  focusedHint: (shown: number, total: number) => `Cevabın dayandığı ${shown} / ${total} varlık gösteriliyor`,
+  fullHint: "Aramanın bulduğu her şey gösteriliyor",
+  sectionShown: (heading: string) => `Bölüm: ${heading}`,
 };
 
-// The history sidebar: earlier questions, grouped by when they were asked.
 export const HISTORY = {
-  title: "History", open: "History", close: "Close history",
-  toggleLabel: (open: boolean) => (open ? "Hide history" : "Show history"),
-  newQuestion: "New chat", newQuestionHint: "Start a new conversation: clear the answer, show the library and focus the ask box.",
-  search: "Search history", searchPlaceholder: "Search questions\u2026",
-  groups: { today: "Today", yesterday: "Yesterday", week: "This week", earlier: "Earlier" },
-  empty: "Questions you ask will be listed here.",
-  noMatch: (q: string) => `No question matches \u201c${q}\u201d.`,
-  yesterday: "Yesterday",
-  deep: "Deep answer",
-  quickHint: (mac: boolean) => (mac ? "\u2318K" : "Ctrl K"), quickHintLabel: (mac: boolean) => `Quick switcher: press ${mac ? "Command K" : "Control K"} anywhere`,
-  allWorlds: "All worlds",
-  delete: (q: string) => `Delete: ${q}`, deleteShort: "\u00d7",
-  clear: "Clear history",
-  clearConfirm: (n: number) => `Clear all ${n} saved ${n === 1 ? "question" : "questions"}? This can't be undone.`,
-  clearConfirmLabel: "Confirm clearing history", clearYes: "Clear", clearNo: "Keep",
-  entries: "Earlier questions",
-  // Server-side history (release step 4): the one-time import of chats saved only in this browser.
-  importOffer: (n: number) => `Import your ${n} saved chat${n === 1 ? "" : "s"} from this browser`,
-  importYes: "Import",
-  importNo: "Not now",
+  title: "Geçmiş", open: "Geçmiş", close: "Geçmişi kapat",
+  toggleLabel: (open: boolean) => (open ? "Geçmişi gizle" : "Geçmişi göster"),
+  newQuestion: "Yeni sohbet", newQuestionHint: "Yeni sohbet başlat: cevabı temizle ve soru kutusuna odaklan.",
+  search: "Geçmişte ara", searchPlaceholder: "Sorularda ara\u2026",
+  groups: { today: "Bugün", yesterday: "Dün", week: "Bu hafta", earlier: "Daha önce" },
+  empty: "Sorduğun sorular burada listelenir.",
+  noMatch: (q: string) => `“${q}” ile eşleşen soru yok.`,
+  yesterday: "Dün",
+  deep: "Derin analiz",
+  quickHint: (mac: boolean) => (mac ? "\u2318K" : "Ctrl K"), quickHintLabel: (mac: boolean) => `Hızlı geçiş: ${mac ? "Command K" : "Ctrl K"}`,
+  allWorlds: "Tüm dünyalar",
+  delete: (q: string) => `Sil: ${q}`, deleteShort: "\u00d7",
+  clear: "Geçmişi temizle",
+  clearConfirm: (n: number) => `Kayıtlı ${n} sorunun tümü silinsin mi? Geri alınamaz.`,
+  clearConfirmLabel: "Geçmişi temizlemeyi onayla", clearYes: "Temizle", clearNo: "Vazgeç",
+  entries: "Önceki sorular",
+  importOffer: (n: number) => `Bu tarayıcıdaki ${n} kayıtlı sohbeti içe aktar`,
+  importYes: "İçe aktar",
+  importNo: "Şimdi değil",
 };
 
-// A chat: its earlier questions and answers stacked above the latest, and follow-ups asked in it.
 export const CHAT = {
-  followupPlaceholder: "Ask a follow-up\u2026",
-  newChat: "New chat",
-  newChatHint: "Start a fresh conversation: the next question won't follow up this one.",
-  understoodAs: "Understood as:",
-  showEarlier: (n: number) => `Show ${n} earlier ${n === 1 ? "question" : "questions"}`,
-  expand: (q: string) => `Show the answer to: ${q}`,
-  collapse: (q: string) => `Hide the answer to: ${q}`,
-  earlierLabel: "Earlier in this chat",
-  noAnswer: "No answer was kept for this question.",
+  followupPlaceholder: "Devam sorusu sor\u2026",
+  newChat: "Yeni sohbet",
+  newChatHint: "Yeni konuşma başlat: sonraki soru bunun devamı olmaz.",
+  understoodAs: "Anlaşılan soru:",
+  showEarlier: (n: number) => `Önceki ${n} soruyu göster`,
+  expand: (q: string) => `Cevabı göster: ${q}`,
+  collapse: (q: string) => `Cevabı gizle: ${q}`,
+  earlierLabel: "Bu sohbette daha önce",
+  noAnswer: "Bu soru için kayıtlı cevap yok.",
 };
 
-// The Ctrl+K quick switcher: jump back to a past question, or ask a new one.
 export const QUICK = {
-  title: "Quick switcher", search: "Search past questions or type a new one", placeholder: "Search or ask\u2026",
-  list: "Matching questions", ask: (q: string) => `Ask: ${q}`, empty: "No past question matches.",
+  title: "Hızlı geçiş", search: "Geçmiş sorularda ara veya yeni soru yaz", placeholder: "Ara veya sor\u2026",
+  list: "Eşleşen sorular", ask: (q: string) => `Sor: ${q}`, empty: "Eşleşen eski soru yok.",
 };
 
 function until(resetsAt: string | undefined, now: Date): string {
@@ -799,19 +738,19 @@ export const ONBOARD = {
 
 // Settings: what the user has used, and their own optional daily token cap (Claude and OpenAI).
 export const USAGE = {
-  section: "Usage",
-  requestsToday: (used: number, limit: number) => `Gemini requests today: ${used.toLocaleString("en")} / about ${limit.toLocaleString("en")}`,
-  resets: "The free tier resets at midnight Pacific.",
-  tokens: (label: string, tokens: number) => `${label}: ${tokens.toLocaleString("en")} tokens`,
-  today: "Today", month: "This month",
-  cost: (usd: number) => `about $${usd > 0 && usd < 0.01 ? "0.01" : usd.toFixed(2)} (estimate)`,
-  capLabel: "Daily token cap",
-  capHint: "Optional. When today's tokens reach it, questions stop and books wait until midnight Pacific.",
-  capOff: "Off",
-  capSave: "Save cap",
-  capClear: "Turn off",
-  capReached: "Today's token cap is reached.",
-  capInvalid: "Enter a whole number of tokens, or turn the cap off.",
+  section: "Kullanım",
+  requestsToday: (used: number, limit: number) => `Bugünkü Gemini istekleri: ${used.toLocaleString("tr-TR")} / ~${limit.toLocaleString("tr-TR")}`,
+  resets: "Ücretsiz günlük hak her gün Türkiye saatiyle 11:00'de (Pasifik gece yarısı) yenilenir.",
+  tokens: (label: string, tokens: number) => `${label}: ${tokens.toLocaleString("tr-TR")} token`,
+  today: "Bugün", month: "Bu ay",
+  cost: (usd: number) => `yaklaşık $${usd > 0 && usd < 0.01 ? "0.01" : usd.toFixed(2)} (tahmini)`,
+  capLabel: "Günlük token sınırı",
+  capHint: "İsteğe bağlı. Bugünkü token bu sınıra ulaşınca sorular durur ve kitaplar ertesi günü bekler.",
+  capOff: "Kapalı",
+  capSave: "Sınırı kaydet",
+  capClear: "Kapat",
+  capReached: "Bugünkü token sınırına ulaşıldı.",
+  capInvalid: "Tam sayı bir token değeri gir veya sınırı kapat.",
 };
 
 // Before a book is processed on a paid provider (Claude, OpenAI).
@@ -929,25 +868,25 @@ export const ACCOUNT_DELETE = {
 // The Settings popup: one dialog over the app (never a page), opened from the ⚙ button, the account menu, or a
 // `#settings/<tab>` link. Every string the popup and its tabs show, except the provider and usage panels' own.
 export const SETTINGS = {
-  title: "Settings",
-  open: "Settings",
-  close: "Close settings",
-  tabsLabel: "Settings sections",
+  title: "Ayarlar",
+  open: "Ayarlar",
+  close: "Ayarları kapat",
+  tabsLabel: "Ayar bölümleri",
   tabs: {
-    account: "Account", providers: "AI providers", usage: "Usage", appearance: "Appearance", reading: "Reading",
-    mcp: "MCP connector", data: "Your data", admin: "Admin",
+    account: "Hesap", providers: "Yapay Zeka", usage: "Kullanım", appearance: "Görünüm", reading: "Okuma",
+    mcp: "MCP bağlantısı", data: "Verilerin", admin: "Yönetim",
   } as Record<string, string>,
   leads: {
-    account: "Who you are, how you sign in, and where you're signed in.",
-    providers: "The AI provider LORE uses for your books and questions, under your own key.",
-    providersLocal: "The model LORE uses for your books and questions: one running on your own computer, or a cloud provider set in lore.toml.",
-    usage: "What you've used today and this month.",
-    appearance: "How LORE looks on this device.",
-    reading: "How LORE opens and answers, on this device.",
-    mcp: "Use your LORE library from Claude Desktop, Claude Code or any MCP client.",
-    data: "Take your data with you, or delete it.",
-    dataLocal: "Your library is on this computer. Here's where, and how to back it up.",
-    admin: "Waitlist, invites, users and reports.",
+    account: "Hesap ve oturum bilgilerin.",
+    providers: "LORE'un kitapların ve soruların için kullandığı yapay zeka sağlayıcısı.",
+    providersLocal: "LORE'un kitapların ve soruların için kullandığı model (sunucuda veya bulut API).",
+    usage: "Bugün ve bu ay ne kadar kullandığın (ücretsiz Gemini: günde 1.000 istek).",
+    appearance: "LORE'un bu cihazdaki görünümü.",
+    reading: "LORE'un açılış ve cevaplama davranışları.",
+    mcp: "LORE kütüphaneni Claude Desktop, Claude Code veya diğer MCP istemcilerinde kullan.",
+    data: "Verilerini indir veya sil.",
+    dataLocal: "Kütüphanen kendi sunucunda saklanıyor. Yedekleme bilgileri aşağıda.",
+    admin: "Bekleme listesi, davetler, kullanıcılar ve bildirimler.",
   } as Record<string, string>,
   // Account
   accountMenu: "Account menu",
@@ -973,36 +912,36 @@ export const SETTINGS = {
   revokeFailed: "That device couldn't be signed out. Try again.",
   signOutHere: "Sign out of this device",
   // Usage (local mode: the Gemini daily budget)
-  geminiToday: (left: number, limit: number) => `Gemini requests left today: ${left.toLocaleString("en")} of ${limit.toLocaleString("en")}`,
-  requestsToday: (left: number, limit: number) => `Requests left today: ${left.toLocaleString("en")} of ${limit.toLocaleString("en")}`,
-  perModel: (model: string, count: number, limit: number) => `${model}: ${count.toLocaleString("en")} of ${limit.toLocaleString("en")} used`,
-  resets: (time: string) => `Resets at midnight Pacific (${time} here).`,
-  localModels: "This library uses local models: there is no daily budget.",
-  billed: (provider: string) => `This library runs on ${provider}, billed to your own account: LORE keeps no daily request limit.`,
-  geminiNoneYet: "No Gemini requests yet today.",
-  noneYet: "No requests yet today.",
-  usageUnavailable: "Usage isn't available right now.",
+  geminiToday: (left: number, limit: number) => `Bugün kalan Gemini isteği: ${left.toLocaleString("tr-TR")} / ${limit.toLocaleString("tr-TR")}`,
+  requestsToday: (left: number, limit: number) => `Bugün kalan istek: ${left.toLocaleString("tr-TR")} / ${limit.toLocaleString("tr-TR")}`,
+  perModel: (model: string, count: number, limit: number) => `${model}: ${count.toLocaleString("tr-TR")} / ${limit.toLocaleString("tr-TR")} kullanıldı`,
+  resets: (time: string) => `Pasifik gece yarısında (burada ${time}) sıfırlanır.`,
+  localModels: "Bu kütüphane yerel model kullanıyor: günlük istek sınırı yok.",
+  billed: (provider: string) => `Bu kütüphane ${provider} üzerinden çalışıyor: LORE günlük sınır koymaz.`,
+  geminiNoneYet: "Bugün henüz Gemini isteği harcanmadı.",
+  noneYet: "Bugün henüz istek harcanmadı.",
+  usageUnavailable: "Kullanım bilgisi şu an alınamıyor.",
   // Appearance
-  theme: "Theme",
-  themeBasics: "System, light and dark",
-  themeGroups: { dark: "Dark themes", light: "Light themes" } as Record<string, string>,
-  motion: "Motion",
-  motionOptions: { system: "Follow my device", reduce: "Reduce motion" } as Record<string, string>,
-  motionHint: "Reduce motion stops animations and the answer's streaming effect, whatever your device says.",
+  theme: "Tema",
+  themeBasics: "Sistem, açık ve koyu",
+  themeGroups: { dark: "Koyu temalar", light: "Açık temalar" } as Record<string, string>,
+  motion: "Animasyonlar",
+  motionOptions: { system: "Cihazı takip et", reduce: "Hareketi azalt" } as Record<string, string>,
+  motionHint: "Hareketi azalt, animasyonları ve akış efektini kapatır.",
   // Reading
-  world: "World to open in",
-  worldHint: "The same choice as the World menu in the top bar.",
-  allWorlds: "All worlds",
-  position: "Reading progress",
-  positionHint: "Mark each book finished, reading (with the chapter you've reached) or not started. LORE only uses what you've read; every book counts as finished until you say otherwise.",
-  positionOpen: "Open your progress",
-  steps: "Show how this was found",
-  stepsHint: "Open the steps panel under each answer by default.",
-  depth: "Default answer depth",
-  depthHint: "The same choice as Deep dive under the question box.",
-  depthOptions: { auto: "Auto", deep: "Deep on", focused: "Deep off" } as Record<string, string>,
-  internals: "Show internals",
-  internalsHint: "Model names, request counts and technical errors. This browser only; lore.toml's [web] show_internals is the default.",
+  world: "Açılış dünyası",
+  worldHint: "Üst çubuktaki Dünya seçimiyle aynıdır.",
+  allWorlds: "Tüm dünyalar",
+  position: "Okuma ilerlemesi",
+  positionHint: "Her kitabı bitti, okunuyor (kaldığın bölüm) veya başlanmadı olarak işaretle. LORE yalnızca okuduğun yere kadar olan metni kullanır.",
+  positionOpen: "İlerlemeni aç",
+  steps: "Nasıl bulunduğunu göster",
+  stepsHint: "Her cevabın altında adımlar panelini varsayılan olarak açık tut.",
+  depth: "Varsayılan cevap derinliği",
+  depthHint: "Soru kutusunun altındaki Derin analiz ayarıyla aynıdır.",
+  depthOptions: { auto: "Otomatik", deep: "Derin açık", focused: "Derin kapalı" } as Record<string, string>,
+  internals: "Teknik detayları göster",
+  internalsHint: "Model adları, istek sayıları ve teknik hata mesajları.",
   // MCP connector
   mcpWhat: "LORE runs an MCP server on this computer. Connect it and Claude (or any MCP client) can search your library, look up characters and walk the graph, with your reading position applied.",
   mcpWhatHosted: "An MCP connector lets Claude Desktop, Claude Code or any MCP client search your library, look up characters and walk the graph, with your reading position applied.",

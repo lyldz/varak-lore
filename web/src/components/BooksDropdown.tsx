@@ -9,7 +9,7 @@ export function BooksDropdown({ books, hiddenBooks, onChange, onOpenLibrary }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const graphed = books.filter((b) => b.status === "graphed");
   const on = graphed.filter((b) => !hiddenBooks.has(b.id));
-  const label = on.length === graphed.length ? `All books (${graphed.length})` : on.length === 0 ? "No books"
+  const label = on.length === graphed.length ? `Tüm kitaplar (${graphed.length})` : on.length === 0 ? "Kitap yok"
     : on.length === 1 ? on[0].title : `${on.length} of ${graphed.length} books`;
   useEffect(() => {
     if (!open) return;

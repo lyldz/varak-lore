@@ -41,7 +41,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
         <ReadingProgress world={world} worlds={worlds} refreshKey={libraryKey} onChange={onPositionChange} onLimited={onLimited} />
         <BooksDropdown books={books} hiddenBooks={hiddenBooks} onChange={onBooksChange} onOpenLibrary={() => setLibrary(true)} />
         <button className="tbtn" type="button" onClick={() => { setFocusBook(null); setLibrary(true); }}>{LIBRARY.open}</button>
-        <button className="tbtn primary" type="button" onClick={() => setAdding(true)}>+ Add book</button>
+        <button className="tbtn primary" type="button" onClick={() => setAdding(true)}>+ Kitap ekle</button>
         <QuotaChip quota={quota} showInternals={showInternals} />
         <button id={SETTINGS_BUTTON_ID} className="tbtn icon" type="button" aria-label={SETTINGS.open} aria-haspopup="dialog"
           onClick={() => openSettings()}>⚙</button>
