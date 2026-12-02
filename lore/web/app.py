@@ -1907,25 +1907,37 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                             break
                 qs = parse_qs(scope.get("query_string", b"").decode("latin1"))
                 query_token = (qs.get("token") or [""])[0].strip()
-                set_cookie = False
                 if query_token and hmac.compare_digest(query_token, self._token):
-                    supplied = query_token
-                    set_cookie = True
-                if path.startswith("/api/") and not (supplied and hmac.compare_digest(supplied, self._token)):
-                    resp = JSONResponse({"error": "unauthorized"}, status_code=401)
-                    await resp(scope, receive, send)
+                    # Set cookie and redirect to clean URL so token isn't left in address bar
+                    headers = [
+                        (b"location", (path or "/").encode("latin1")),
+                        (b"set-cookie", f"lore_api_token={self._token}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax".encode("latin1")),
+                    ]
+                    await send({"type": "http.response.start", "status": 302, "headers": headers})
+                    await send({"type": "http.response.body", "body": b""})
                     return
-                if set_cookie:
-                    async def _send_with_cookie(message):
-                        if message.get("type") == "http.response.start":
-                            headers = list(message.get("headers", []))
-                            headers.append((
-                                b"set-cookie",
-                                f"lore_api_token={self._token}; Path=/; HttpOnly; SameSite=Lax".encode("latin1"),
-                            ))
-                            message = {**message, "headers": headers}
-                        await send(message)
-                    await self._app(scope, receive, _send_with_cookie)
+                authorized = bool(supplied and hmac.compare_digest(supplied, self._token))
+                if not authorized:
+                    if path.startswith("/api/"):
+                        resp = JSONResponse({"error": "unauthorized"}, status_code=401)
+                        await resp(scope, receive, send)
+                        return
+                    html = (
+                        "<!doctype html><html lang='tr'><head><meta charset='utf-8'>"
+                        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                        "<title>LORE — Giriş</title>"
+                        "<style>body{font-family:system-ui,sans-serif;background:#f7f4ed;color:#222;display:grid;place-items:center;min-height:100dvh;margin:0;padding:16px}"
+                        "form{background:#fff;border:1px solid #ddd;border-radius:14px;padding:24px;max-width:360px;width:100%;box-sizing:border-box}"
+                        "h1{margin:0 0 8px;font-size:20px}p{margin:0 0 16px;color:#666;font-size:14px}"
+                        "input{width:100%;padding:11px 12px;border:1px solid #ccc;border-radius:10px;font-size:15px;box-sizing:border-box;margin-bottom:12px}"
+                        "button{width:100%;padding:11px;border:0;border-radius:10px;background:#2b547e;color:#fff;font-size:15px;font-weight:600;cursor:pointer}</style>"
+                        "</head><body><form method='get' action='/'>"
+                        "<h1>LORE</h1><p>Devam etmek için API anahtarını (token) gir.</p>"
+                        "<input name='token' type='password' placeholder='LORE_API_TOKEN' required autofocus>"
+                        "<button type='submit'>Giriş Yap</button></form></body></html>"
+                    ).encode("utf-8")
+                    await send({"type": "http.response.start", "status": 401, "headers": [(b"content-type", b"text/html; charset=utf-8")]})
+                    await send({"type": "http.response.body", "body": html})
                     return
                 await self._app(scope, receive, send)
 
