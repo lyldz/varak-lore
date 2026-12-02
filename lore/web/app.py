@@ -1859,6 +1859,7 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
         api.add_middleware(friendly.PublicErrors)
     api.add_middleware(RequestId)
 
+    import os
     hosts, origins = allowed_hosts(host, port), allowed_origins(host, port, dev)
     extra_hosts = allowed_hosts_from_env()
     if extra_hosts:
