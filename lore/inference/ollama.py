@@ -121,6 +121,10 @@ _CHARS_PER_TOKEN = 3.2
 _TRUNCATION_HINT_CHARS = MAX_OUTPUT_TOKENS * _CHARS_PER_TOKEN
 
 
+# Texts per embedding request (see OllamaProvider.embed).
+EMBED_BATCH = 64
+
+
 class OllamaProvider:
     _embed_client: httpx.AsyncClient | None = None
     _embed_cache: _EmbedCache | None = None

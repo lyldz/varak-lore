@@ -39,7 +39,10 @@ export const DEEP = {
 
 export const STEPS_DEEP = {
   plan: "Bölümler planlanıyor",
+  // A recap: the story's span gathered in order (its chapters and story beats) before its sections are written.
   recap: "Hikâye sırayla toplanıyor",
+  // A story-map answer: every story beat the reader has read, read once, before its sections are planned.
+  storymap: "Hikâyenin okunan kısmı inceleniyor",
   section: (n: number, heading: string | null) => heading ? `Bölüm ${n}: ${heading}` : `Bölüm ${n}`,
   group: (question: string) => question,
   summary: (parts: number, sections: number, seconds: number) =>
