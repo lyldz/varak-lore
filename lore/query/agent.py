@@ -601,7 +601,7 @@ class _AnswerSteps:
                     if applied and isinstance(items, list) else None)
         if verdicts is not None:
             dropped = sum(not supported for supported, _ in verdicts)
-            detail = "all supported" if not dropped else f"{dropped} not supported"
+            detail = "tümü desteklendi" if not dropped else f"{dropped} desteklenmedi"
         emit(self.on_event, "step", name="check", state="done", part=None, detail=detail)
 
 
@@ -852,7 +852,7 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         extra["plan_questions"] = [p.question for p in plan.parts]
     emit(on_event, "parts", sub_questions=list(sub_questions), **extra)
     emit(on_event, "step", name="split", state="done", part=None,
-         detail=f"{len(parts)} part" + ("s" if len(parts) != 1 else ""))
+         detail=f"{len(parts)} parça")
     # A question with an interpretive (or beyond) part is organised by its own parts and
     # lenses (deep.answer_lenses), never by the topical outline.
     shaped_plan = bool(rparts) and interpret_module.shaped([p.kind for p in plan.parts])
@@ -959,7 +959,7 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
             shown = list({s.id: s for s in reversed(shown)}.values())[::-1]
         emit(on_event, "seeds", part=index, entities=list(shown))
         emit(on_event, "step", name="seeds", state="done", part=index,
-             detail=f"{len(shown)} found")
+             detail=f"{len(shown)} bulundu")
         named_books[index] = _dedupe(b for si in running for b in found_in[si][2])
         searched = False
         called: list[str] = []
@@ -1035,13 +1035,13 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
         if searched and not called:
             emit(on_event, "edges", part=index, template=None, total=0, edges=[])
             emit(on_event, "step", name="search", state="done", part=index,
-                 detail="no graph search fitted")
+                 detail="uygun graf araması yok")
         elif called:
             template = "+".join(_dedupe(called))
             emit(on_event, "edges", part=index, template=template, total=len(found_rows),
                  edges=found_rows[:EDGES_PER_PART_CAP])
             emit(on_event, "step", name="search", state="done", part=index,
-                 detail=f"{template.replace('_', ' ')} · {len(found_rows)} relationships")
+                 detail=f"{template.replace('_', ' ')} · {len(found_rows)} ilişki")
 
     if not seeded and not scoped:
         # None of the nearest passages bridges to a live entity.
@@ -1105,7 +1105,7 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
     emit(on_event, "evidence", chunk_ids=[p.chunk_id for p in evidence.passages],
          edge_keys=[edge_key(e) for e in evidence.edges])
     emit(on_event, "step", name="rank", state="done", part=None,
-         detail=f"{len(evidence.passages)} passages")
+         detail=f"{len(evidence.passages)} pasaj")
     emit(on_event, "step", name="write", state="start", part=None, detail=None)
     # One synthesis call per part, over its own share (synthesize_parts).
     answer = None

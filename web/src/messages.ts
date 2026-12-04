@@ -812,15 +812,15 @@ export const PROFILE = {
 
 // "Report this answer" under each answer (release step 4).
 export const REPORT = {
-  link: "Report this answer",
-  title: "Report this answer",
-  lead: "Tell us what was wrong, if you like. The report includes this question's record, so we can see how the answer was made.",
-  noteLabel: "What was wrong? (optional)",
-  send: "Send report",
-  sending: "Sending…",
-  cancel: "Cancel",
-  thanks: "Thanks. Your report was sent.",
-  failed: "The report couldn't be sent. Please try again.",
+  link: "Bu cevabı bildir",
+  title: "Bu cevabı bildir",
+  lead: "İstersen neyin yanlış olduğunu yazabilirsin. Bildirim, cevabın nasıl oluşturulduğunu görebilmemiz için bu sorunun kaydını içerir.",
+  noteLabel: "Ne yanlıştı? (isteğe bağlı)",
+  send: "Bildirimi gönder",
+  sending: "Gönderiliyor…",
+  cancel: "İptal",
+  thanks: "Teşekkürler, bildirimin gönderildi.",
+  failed: "Bildirim gönderilemedi. Lütfen tekrar dene.",
 };
 
 // Release step 6: the mailed sign-in link opens this page; only its button spends the link (mail scanners open links too).

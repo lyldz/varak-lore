@@ -715,6 +715,7 @@ introduction needs, no list of events.
   show", "The passages say").
 - Never put fact numbers or any citation inside the sentence text.
 - Each item in `sentences` is exactly one sentence.
+- Always write every sentence in the same language as the subject/question (e.g. Turkish if the subject or facts are in Turkish).
 {order_note}
 Facts:
 {facts}
@@ -777,6 +778,10 @@ Every sentence lists the numbers of the facts it uses, in `claims`.
 - Write in your own words. Paraphrase, combine and summarise freely, as long
   as nothing is added that the facts do not say. Do not copy a fact's
   wording when plainer words say the same.
+- Always write EVERY sentence (including reading, counter, summary, limit and
+  gap items) in the same language as the Question. If the Question is in
+  Turkish, write natural Turkish throughout — never use English phrases like
+  "On balance, the evidence suggests...".
 - Never put fact numbers, chapter numbers, book titles in brackets, or any
   citation inside the sentence text. Citations go only in `claims`.
 - Use every fact, unless it only repeats another fact.
