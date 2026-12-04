@@ -17,7 +17,7 @@ from lore.db.lance_store import EMBED_DIM
 from lore.extract.schemas import MAX_OUTPUT_TOKENS
 from lore.inference.base import ProviderOutputError
 
-_EMBED_BATCH_SIZE = 40
+_EMBED_BATCH_SIZE = 20
 _NOMIC_PREFIXES = ("search_document: ", "search_query: ")
 _RETRY_DELAY_RE = re.compile(r"(?:Please retry in |\"retryDelay\"\s*:\s*\")([0-9]+(?:\.[0-9]+)?)s")
 _RETRY_HOURS_RE = re.compile(r"Please retry in ([0-9]+)h")
@@ -48,7 +48,7 @@ class _EmbedCache:
     def __init__(self, db_path: str) -> None:
         self._path = db_path
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(db_path, timeout=30.0)
+        self._conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS embeddings (k TEXT PRIMARY KEY, v BLOB NOT NULL)"
@@ -191,7 +191,7 @@ class OllamaProvider:
             missing_unique = list(dict.fromkeys(t for t in payload_texts if t not in cached))
             for start in range(0, len(missing_unique), _EMBED_BATCH_SIZE):
                 if start > 0 and self._embed_is_gemini:
-                    await asyncio.sleep(1.5)
+                    await asyncio.sleep(13.0)
                 batch = missing_unique[start:start + _EMBED_BATCH_SIZE]
                 for attempt in range(12):
                     response = await self._embed_client.post(
