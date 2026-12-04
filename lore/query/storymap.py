@@ -1424,11 +1424,11 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     story = build_map(conn, kuzu, scope=scope, titles=titles, books=books, book_ids=book_ids,
                       question=question, named_ids=named_ids)
     if story is None:
-        emit(on_event, "step", name="storymap", state="done", part=None, detail="no story beats")
+        emit(on_event, "step", name="storymap", state="done", part=None, detail="olay bulunamadı")
         return None
     emit(on_event, "step", name="storymap", state="done", part=None,
-         detail=f"{story.chapters} chapter{'s' if story.chapters != 1 else ''} · "
-                f"{len(story.beats)} beats" + (f" of {story.total}" if story.thinned else ""))
+         detail=f"{story.chapters} bölüm · "
+                f"{len(story.beats)} olay" + (f" / {story.total}" if story.thinned else ""))
     emit(on_event, "step", name="plan", state="start", part=None, detail=None)
     form = answer_form(question, kind)
     most_sections = PINPOINT_SECTIONS if form == PINPOINT else MAX_SECTIONS
@@ -1482,7 +1482,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             arcs = with_pair(arcs, together, co_mention_passages(conn, pair, visible),
                              {b.id: i for i, b in enumerate(story.beats)})
     emit(on_event, "step", name="plan", state="done", part=None,
-         detail=f"{len(arcs)} section" + ("s" if len(arcs) != 1 else ""))
+         detail=f"{len(arcs)} bölüm")
     if not arcs:
         return None
     emit(on_event, "plan", scope=story.order_note, candidates=len(story.beats),
@@ -1529,8 +1529,8 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             failures.append(err)
             emit(on_event, "section", index=index, state="done", kind="section",
                  heading=arc.heading, style="failed", text="", prose=[], claims=[],
-                 claims_range=None, passages=[], note="the section could not be written")
-            emit(on_event, "step", name="section", state="done", part=index, detail="failed")
+                 claims_range=None, passages=[], note="bu bölüm yazılamadı")
+            emit(on_event, "step", name="section", state="done", part=index, detail="başarısız")
             continue
         if written.section is None:
             empties += 0 if written.redundant else 1
@@ -1538,14 +1538,14 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                  heading=arc.heading, style="empty", text="", prose=[], claims=[],
                  claims_range=None, passages=[], note=None)
             emit(on_event, "step", name="section", state="done", part=index,
-                 detail="nothing found")
+                 detail="bulunamadı")
             continue
         done.append(written.section)
         emit(on_event, "section", **deep_module._section_event(
             index, "section", written.section, arc.heading, written.claims, written.added,
             written.section.style), title=arc.focus)
         emit(on_event, "step", name="section", state="done", part=index,
-             detail=f"{len(written.claims)} claims")
+             detail=f"{len(written.claims)} iddia")
     if not done:
         if failures and len(failures) + len(skipped) == len(arcs):
             raise failures[-1]  # nothing worked, and not for want of budget: say why
