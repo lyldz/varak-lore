@@ -281,20 +281,20 @@ export const UI = {
 // Adding a book in the browser (AddBookDialog, web/src/upload.ts).
 // How to get a Gemini key: a collapsed guide wherever a Gemini key is asked for (onboarding, Settings, self-host admin).
 export const GEMINI_GUIDE = {
-  toggle: "How do I get a free Gemini key?",
+  toggle: "Ücretsiz Gemini anahtarını nasıl alırım?",
   url: "https://aistudio.google.com/apikey",
-  stepsLabel: "Getting a Gemini key",
-  open: "Open Google AI Studio\u2019s API keys page",
-  openRest: " and sign in with any Google account.",
-  newTab: "(opens in a new tab)",
-  create: "Click Create API key. If it asks, choose Create API key in new project.",
-  copy: "Copy the key (it starts with AIza).",
-  paste: "Paste it here and save.",
-  reassure: "The free tier needs no credit card. Your key is stored encrypted, and LORE only ever shows its last four"
-    + " characters. The free tier allows about 1,000 requests a day, enough to process roughly a novel a day; LORE pauses"
-    + " and continues on its own.",
+  stepsLabel: "Gemini anahtarı almak",
+  open: "Google AI Studio\u2019nun API anahtarları sayfasını aç",
+  openRest: " ve herhangi bir Google hesabıyla giriş yap.",
+  newTab: "(yeni sekmede açılır)",
+  create: "Create API key düğmesine bas. Sorarsa Create API key in new project seç.",
+  copy: "Anahtarı kopyala (AIza ile başlar).",
+  paste: "Buraya yapıştır ve kaydet.",
+  reassure: "Ücretsiz katman için kredi kartı gerekmez. Anahtarın şifreli saklanır, LORE yalnızca son dört karakterini"
+    + " gösterir. Ücretsiz katman günde yaklaşık 1.000 isteğe izin verir; bu, günde kabaca bir romanı işlemeye yeter."
+    + " LORE durur ve kendisi devam eder.",
   // A pasted value that doesn't look like one; a hint only, never a block.
-  notAGeminiKey: "That doesn\u2019t look like a Gemini key: they start with \u201cAIza\u201d. Check you copied the whole key.",
+  notAGeminiKey: "Bu bir Gemini anahtarına benzemiyor: anahtarlar \u201cAIza\u201d ile başlar. Anahtarın tamamını kopyaladığını kontrol et.",
 };
 
 /** The hint for a pasted value that doesn't look like a Gemini key, or null. */
@@ -520,64 +520,64 @@ export const QUICK = {
 function until(resetsAt: string | undefined, now: Date): string {
   if (!resetsAt) return "";
   const mins = Math.max(0, Math.round((new Date(resetsAt).getTime() - now.getTime()) / 60000));
-  return ` (in about ${Math.floor(mins / 60)}h ${mins % 60}m)`;
+  return ` (yaklaşık ${Math.floor(mins / 60)} sa ${mins % 60} dk sonra)`;
 }
 
 export function errorMessage(error: ApiError, ctx: { showInternals: boolean; resetsAt?: string; now?: Date }): Msg {
   const i = ctx.showInternals;
   switch (error.code) {
     case "budget_exhausted":
-      return { text: `Today's ${i ? "Gemini requests are" : "question allowance is"} used up. `
-        + `${i ? "They reset" : "It resets"} at midnight Pacific${until(ctx.resetsAt, ctx.now ?? new Date())}.`, settings: "usage" };
+      return { text: `Bugünkü ${i ? "Gemini istek hakkı" : "soru hakkı"} bitti. `
+        + `${i ? "Hak" : "Hak"} Pasifik saatiyle gece yarısı (Türkiye'de sabah 10-11 civarı) yenilenir${until(ctx.resetsAt, ctx.now ?? new Date())}.`, settings: "usage" };
     case "upstream_unavailable":
       // The backend has no separate Ollama code: an outage is upstream_unavailable naming Ollama.
       if (/ollama/i.test(error.message))
-        return i ? { text: "LORE can't reach Ollama. Start it, then ask again.", command: OLLAMA_START, retry: true }
-          : { text: "LORE's search service isn't running. Start it, then ask again.", retry: true };
-      return { text: `${i ? "Gemini" : "The answer service"} is busy right now. Try again in a minute.`, retry: true };
+        return i ? { text: "LORE Ollama'ya ulaşamıyor. Ollama'yı başlat, sonra tekrar sor.", command: OLLAMA_START, retry: true }
+          : { text: "LORE'un arama servisi çalışmıyor. Başlat, sonra tekrar sor.", retry: true };
+      return { text: `${i ? "Gemini" : "Cevap servisi"} şu an meşgul. Bir dakika sonra tekrar dene.`, retry: true };
     case "busy":
-      return { text: "LORE is still answering the previous question." };
+      return { text: "LORE önceki soruyu hâlâ cevaplıyor." };
     case "interrupted":
-      return { text: "The connection dropped before the answer finished.", retry: true };
+      return { text: "Cevap bitmeden bağlantı koptu.", retry: true };
     case "unreachable":
-      return { text: i ? "LORE isn't reachable. Check that `lore ui` is still running." : "LORE isn't reachable right now. Check your connection and try again.", retry: true };
+      return { text: i ? "LORE'a ulaşılamıyor. `lore ui` komutunun hâlâ çalıştığını kontrol et." : "LORE'a şu an ulaşılamıyor. Bağlantını kontrol edip tekrar dene.", retry: true };
     case "forbidden":
-      return { text: i ? "This page isn't allowed to talk to LORE. Open it from the address lore ui printed." : "That isn't allowed. Reload the page and try again." };
+      return { text: i ? "Bu sayfanın LORE ile konuşma izni yok. `lore ui` komutunun yazdığı adresten aç." : "Buna izin yok. Sayfayı yenileyip tekrar dene." };
     case "rate_limited":
-      return { text: error.message || "Too many requests. Please wait a moment and try again.", retry: true };
+      return { text: error.message || "Çok fazla istek. Biraz bekleyip tekrar dene.", retry: true };
     case "no_graph":
-      return { text: error.message || "There's no graph yet. Process a book first." };
+      return { text: error.message || "Henüz grafik yok. Önce bir kitap işle." };
     case "bad_request":
-      return { text: error.message || "That question couldn't be sent. Questions are 1 to 2,000 characters." };
+      return { text: error.message || "Soru gönderilemedi. Sorular 1 ile 2.000 karakter arasında olmalı." };
     case "key_required":
-      return { text: "Connect your AI provider to ask questions.", settings: "providers" };
+      return { text: "Soru sormak için yapay zeka sağlayıcını bağla.", settings: "providers" };
     case "key_invalid":
-      return { text: "Your AI provider refused your API key. Replace it to carry on.", settings: "providers" };
+      return { text: "Yapay zeka sağlayıcın API anahtarını reddetti. Devam etmek için anahtarı yenile.", settings: "providers" };
     case "model_refused":
-      return { text: "The AI model declined to answer this. Try asking it another way." };
+      return { text: "Yapay zeka modeli bunu cevaplamayı reddetti. Soruyu başka şekilde sor." };
     case "too_large":
-      return { text: "This answer was too large to keep in your history." };
+      return { text: "Bu cevap geçmişinde saklanamayacak kadar büyük." };
     case "chat_not_found":
-      return { text: "This chat is no longer in your history. Start a new chat to ask again." };
+      return { text: "Bu sohbet artık geçmişinde yok. Tekrar sormak için yeni sohbet başlat." };
     default: {
       // A friendly server error quotes its reference already; otherwise add it when there is one.
-      const text = error.message || "Something went wrong.";
-      return { text: text.includes("Reference:") ? text : text + reference(error.request_id), retry: true };
+      const text = error.message || "Bir şeyler ters gitti.";
+      return { text: text.includes("Başvuru no:") ? text : text + reference(error.request_id), retry: true };
     }
   }
 }
 
 // Theme picker (Settings, Appearance).
 export const THEME = {
-  system: "System",
-  systemHint: "Follows your device",
+  system: "Sistem",
+  systemHint: "Cihazını izler",
 };
 
 // Sign-in, the waitlist and the public pages (multi-user mode).
 // "Did you mean …?" under email fields (emailSuggest.ts).
 export const EMAIL_SUGGEST = {
-  didYouMean: "Did you mean",
-  use: "Use it",
+  didYouMean: "Şunu mu demek istedin:",
+  use: "Bunu kullan",
 };
 
 export const AUTH = {
@@ -652,96 +652,96 @@ export const AUTH = {
 // Connecting an AI provider (multi-user mode): the onboarding screen ("Connect your AI provider") and the provider and
 // usage panels the Settings popup shows. Prices are US dollars per million tokens, input / output.
 export const PROVIDERS = {
-  connectTitle: "Connect your AI provider",
-  replaceTitle: "Your AI provider needs a new key",
-  rejected: "Your provider refused your saved key. It may have been deleted or expired. Paste a new one to carry on; your paused books continue once it works.",
-  names: { gemini: "Gemini", anthropic: "Claude", openai: "OpenAI", openai_compatible: "Local model" } as Record<string, string>,
+  connectTitle: "Yapay zeka sağlayıcını bağla",
+  replaceTitle: "Yapay zeka sağlayıcın için yeni anahtar gerekiyor",
+  rejected: "Sağlayıcın kayıtlı anahtarını reddetti. Silinmiş ya da süresi dolmuş olabilir. Devam etmek için yenisini yapıştır; duraklayan kitapların anahtar çalışınca devam eder.",
+  names: { gemini: "Gemini", anthropic: "Claude", openai: "OpenAI", openai_compatible: "Yerel model" } as Record<string, string>,
   makers: { gemini: "Google", anthropic: "Anthropic", openai: "OpenAI" } as Record<string, string>,
-  getKey: { gemini: "Get a free key from Google AI Studio", anthropic: "Get a key: console.anthropic.com → API Keys",
-    openai: "Get a key: platform.openai.com → API keys" } as Record<string, string>,
+  getKey: { gemini: "Google AI Studio'dan ücretsiz anahtar al", anthropic: "Anahtar al: console.anthropic.com → API Keys",
+    openai: "Anahtar al: platform.openai.com → API keys" } as Record<string, string>,
   getKeyUrl: { gemini: "https://aistudio.google.com/app/apikey", anthropic: "https://console.anthropic.com/settings/keys",
     openai: "https://platform.openai.com/api-keys" } as Record<string, string>,
-  cost: { gemini: "Free tier: about 1,000 requests a day, resetting at midnight Pacific.",
-    anthropic: "Billed to your own account by the provider.", openai: "Billed to your own account by the provider." } as Record<string, string>,
-  fieldLabel: (name: string) => `${name} API key`,
-  placeholder: "Paste your key here",
-  save: "Check and save",
-  checking: "Checking…",
+  cost: { gemini: "Ücretsiz katman: günde yaklaşık 1.000 istek, Pasifik saatiyle gece yarısı yenilenir.",
+    anthropic: "Sağlayıcı tarafından kendi hesabına faturalanır.", openai: "Sağlayıcı tarafından kendi hesabına faturalanır." } as Record<string, string>,
+  fieldLabel: (name: string) => `${name} API anahtarı`,
+  placeholder: "Anahtarını buraya yapıştır",
+  save: "Kontrol et ve kaydet",
+  checking: "Kontrol ediliyor…",
   errors: {
-    key_format: "That doesn't look like a key for this provider. Copy the whole key and paste it again.",
-    key_invalid: "The provider didn't accept that key. Check you copied all of it, or create a new one.",
-    rate_limited: "Too many tries. Please wait a while and try again.",
-    unreachable: "LORE isn't reachable right now. Check your connection and try again.",
-    bad_request: "That choice couldn't be saved. Please try again.",
+    key_format: "Bu, bu sağlayıcının anahtarına benzemiyor. Anahtarın tamamını kopyalayıp tekrar yapıştır.",
+    key_invalid: "Sağlayıcı bu anahtarı kabul etmedi. Tamamını kopyaladığını kontrol et ya da yeni bir tane oluştur.",
+    rate_limited: "Çok fazla deneme. Biraz bekleyip tekrar dene.",
+    unreachable: "LORE'a şu an ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
+    bad_request: "Bu seçim kaydedilemedi. Tekrar dene.",
   } as Record<string, string>,
-  saveFailed: "That couldn't be saved. Please try again.",
+  saveFailed: "Kaydedilemedi. Tekrar dene.",
   modelLabel: "Model",
-  fastModelLabel: "Model for short steps (optional)",
-  fastModelSame: "Same as above",
-  fastModelHint: "Searching, splitting questions and checking answers can run on a cheaper model.",
-  openaiSuggested: "Suggested: the cheapest general model your key lists. You can pick another.",
+  fastModelLabel: "Kısa adımlar için model (isteğe bağlı)",
+  fastModelSame: "Yukarıdakiyle aynı",
+  fastModelHint: "Arama, soru bölme ve cevap kontrolü daha ucuz bir modelde çalışabilir.",
+  openaiSuggested: "Önerilen: anahtarının listelediği en ucuz genel model. Başkasını seçebilirsin.",
   claudeModels: [
-    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", price: "$2 in · $10 out per million tokens" },
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5", price: "$4 in · $20 out per million tokens" },
-    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", price: "$0.10 in · $0.50 out per million tokens" },
+    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", price: "milyon token başına $2 giriş · $10 çıkış" },
+    { id: "claude-opus-5-5", name: "Claude Opus 5.5", price: "milyon token başına $4 giriş · $20 çıkış" },
+    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", price: "milyon token başına $0,10 giriş · $0,50 çıkış" },
   ],
-  priceHeading: "Price",
-  priceExplain: "\u201cIn\u201d is what LORE sends the model (passages and your question); \u201cout\u201d is what it writes back. A million tokens is roughly 750,000 words.",
-  novelEstimate: "Estimate, not a measurement: processing a typical novel (about 100,000 words) uses roughly 1.2 million tokens, about $5 on Sonnet 5.5, $10 on Opus 5.5 or $0.30 on Haiku 5.5. Each question uses far fewer.",
-  saved: "Key saved.",
-  startReading: "Start reading",
-  continue: "Continue",
-  cancel: "Cancel",
+  priceHeading: "Fiyat",
+  priceExplain: "“Giriş” LORE'un modele gönderdiği metindir (pasajlar ve sorun); “Çıkış” modelin yazdığı cevaptır. Bir milyon token yaklaşık 750.000 kelimedir.",
+  novelEstimate: "Ölçüm değil, tahmin: tipik bir romanı (yaklaşık 100.000 kelime) işlemek kabaca 1,2 milyon token harcar; Sonnet 5.5'te yaklaşık $5, Opus 5.5'te $10, Haiku 5.5'te $0,30. Her soru çok daha azını harcar.",
+  saved: "Anahtar kaydedildi.",
+  startReading: "Okumaya başla",
+  continue: "Devam",
+  cancel: "İptal",
   // Settings: connected providers.
-  section: "AI providers",
-  active: "In use",
-  use: (name: string) => `Use ${name}`,
-  endingIn: (last4: string) => `Key ending in …${last4}`,
-  needsReplacing: "The provider refused this key. Replace it to carry on.",
-  unchecked: "Not confirmed yet: it will be checked on your next question.",
-  replace: "Replace key",
-  remove: "Remove",
-  removeConfirm: (name: string) => `Remove your ${name} key? If it is the one in use, LORE switches to another connected provider, or stops until you add one.`,
-  removeYes: "Remove key",
-  addAnother: "Add another provider",
+  section: "Yapay zeka sağlayıcıları",
+  active: "Kullanımda",
+  use: (name: string) => `${name} kullan`,
+  endingIn: (last4: string) => `Sonu …${last4} ile biten anahtar`,
+  needsReplacing: "Sağlayıcı bu anahtarı reddetti. Devam etmek için yenile.",
+  unchecked: "Henüz doğrulanmadı: bir sonraki sorunda kontrol edilecek.",
+  replace: "Anahtarı değiştir",
+  remove: "Kaldır",
+  removeConfirm: (name: string) => `${name} anahtarın kaldırılsın mı? Kullanımdaki buysa LORE bağlı başka bir sağlayıcıya geçer; yoksa sen yenisini ekleyene kadar durur.`,
+  removeYes: "Anahtarı kaldır",
+  addAnother: "Başka sağlayıcı ekle",
   // Gemini: the paid-plan switch and the hint.
-  geminiPaid: "I'm on a paid Gemini plan",
-  geminiPaidHelp: "Removes LORE's free-tier daily limit and shows token usage and estimated cost instead. Google bills you for usage.",
-  geminiPaidCost: "Paid plan: Google bills your account for usage. No LORE daily limit.",
-  geminiPaidHint: "Your key seems to be on a paid plan. Turn on 'I'm on a paid Gemini plan' to remove LORE's daily limit.",
-  dismiss: "Dismiss",
+  geminiPaid: "Ücretli Gemini planındayım",
+  geminiPaidHelp: "LORE'un ücretsiz katman günlük sınırını kaldırır, yerine token kullanımını ve tahmini maliyeti gösterir. Kullanım için Google sana fatura keser.",
+  geminiPaidCost: "Ücretli plan: kullanım için Google hesabına fatura keser. LORE günlük sınırı yok.",
+  geminiPaidHint: "Anahtarın ücretli bir planda görünüyor. LORE'un günlük sınırını kaldırmak için 'Ücretli Gemini planındayım' seçeneğini aç.",
+  dismiss: "Kapat",
 };
 
 // The two-step onboarding screen (KeyOnboarding): choose a provider, then add its key. Titles, errors, the model
 // picker and the prices come from PROVIDERS above, so onboarding and Settings say the same things.
 export const ONBOARD = {
-  progressLabel: "Progress",
-  stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
-  steps: ["Choose a provider", "Add your key"],
-  chooseLead: "LORE answers from your books with an AI model, using your own key. Pick one to start.",
-  providersLabel: "AI provider",
+  progressLabel: "İlerleme",
+  stepOf: (n: number, total: number) => `${n}. adım / ${total}`,
+  steps: ["Sağlayıcı seç", "Anahtarını ekle"],
+  chooseLead: "LORE, kitaplarından cevapları bir yapay zeka modeliyle ve senin kendi anahtarınla verir. Başlamak için birini seç.",
+  providersLabel: "Yapay zeka sağlayıcısı",
   marks: { gemini: "G", anthropic: "C", openai: "O" } as Record<string, string>,
-  pitch: { gemini: "Free tier, about 1,000 requests a day", anthropic: "Best answers · billed by Anthropic",
-    openai: "Use your OpenAI account" } as Record<string, string>,
-  freeBadge: "Free to start",
-  continue: "Continue",
-  changeProvider: "Change provider",
-  keyTitle: (name: string) => `Add your ${name} key`,
-  keyLead: { gemini: "Create a free key in Google AI Studio, then paste it below.",
-    anthropic: "Create a key in the Anthropic Console, then paste it below.",
-    openai: "Create a key on the OpenAI platform, then paste it below." } as Record<string, string>,
-  getKeyAt: { gemini: "Get a key at aistudio.google.com", anthropic: "Get a key at console.anthropic.com",
-    openai: "Get a key at platform.openai.com" } as Record<string, string>,
-  newTab: "(opens in a new tab)",
-  showKey: "Show key", hideKey: "Hide key",
-  check: "Check and continue",
-  connected: (name: string) => `Your ${name} key works.`,
-  savedUnchecked: "Key saved.",
-  chooseHint: "You can change this anytime in Settings.",
-  seePrices: "See prices",
-  geminiPrices: "Gemini's free tier allows about 1,000 requests a day, resetting at midnight Pacific. On a paid Google plan, Google bills your account for usage.",
-  openaiPrices: "OpenAI bills your own account at its published prices for the model you pick. Searching and checking can run on a cheaper model.",
-  footer: "Your key is encrypted and only used for your requests. You can change provider anytime in Settings.",
+  pitch: { gemini: "Ücretsiz katman, günde yaklaşık 1.000 istek", anthropic: "En iyi cevaplar · Anthropic faturalar",
+    openai: "OpenAI hesabını kullan" } as Record<string, string>,
+  freeBadge: "Ücretsiz başla",
+  continue: "Devam",
+  changeProvider: "Sağlayıcıyı değiştir",
+  keyTitle: (name: string) => `${name} anahtarını ekle`,
+  keyLead: { gemini: "Google AI Studio'da ücretsiz bir anahtar oluştur, sonra aşağıya yapıştır.",
+    anthropic: "Anthropic Console'da bir anahtar oluştur, sonra aşağıya yapıştır.",
+    openai: "OpenAI platformunda bir anahtar oluştur, sonra aşağıya yapıştır." } as Record<string, string>,
+  getKeyAt: { gemini: "Anahtarı aistudio.google.com adresinden al", anthropic: "Anahtarı console.anthropic.com adresinden al",
+    openai: "Anahtarı platform.openai.com adresinden al" } as Record<string, string>,
+  newTab: "(yeni sekmede açılır)",
+  showKey: "Anahtarı göster", hideKey: "Anahtarı gizle",
+  check: "Kontrol et ve devam et",
+  connected: (name: string) => `${name} anahtarın çalışıyor.`,
+  savedUnchecked: "Anahtar kaydedildi.",
+  chooseHint: "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.",
+  seePrices: "Fiyatları gör",
+  geminiPrices: "Gemini'nin ücretsiz katmanı günde yaklaşık 1.000 isteğe izin verir, Pasifik saatiyle gece yarısı yenilenir. Ücretli Google planında kullanım için Google hesabına fatura keser.",
+  openaiPrices: "OpenAI, seçtiğin modelin yayınlanmış fiyatlarıyla kendi hesabına fatura keser. Arama ve kontrol daha ucuz bir modelde çalışabilir.",
+  footer: "Anahtarın şifrelenir ve yalnızca senin isteklerin için kullanılır. Sağlayıcıyı istediğin zaman Ayarlar'dan değiştirebilirsin.",
 };
 
 // Settings: what the user has used, and their own optional daily token cap (Claude and OpenAI).
@@ -764,59 +764,58 @@ export const USAGE = {
 // Before a book is processed on a paid provider (Claude, OpenAI).
 export const ESTIMATE = {
   text: (tokens: number, usd: number | null) =>
-    `Processing this book should use about ${(tokens / 1e6).toFixed(1)} million tokens${usd != null ? `, roughly $${usd.toFixed(2)}` : ""}, billed to your own account. This is an estimate; nothing has started yet.`,
-  confirm: "Process it",
+    `Bu kitabı işlemek yaklaşık ${(tokens / 1e6).toFixed(1)} milyon token harcar${usd != null ? `, kabaca $${usd.toFixed(2)}` : ""}; kendi hesabına faturalanır. Bu bir tahmindir, henüz hiçbir şey başlamadı.`,
+  confirm: "İşle",
 };
 
 // The admin page.
 export const ADMIN = {
-  title: "Admin",
-  forbidden: "This page is for administrators.",
-  loadFailed: "Couldn't load this. Reload the page to try again.",
-  waitlist: "Waitlist",
-  noRequests: "No requests yet.",
-  columns: { email: "Email", reading: "Reading", requested: "Requested", status: "Status", actions: "" },
-  status: { pending: "Pending", invited: "Invited", declined: "Declined" } as Record<string, string>,
-  approve: "Approve",
-  decline: "Decline",
-  approved: (email: string) => `Invitation sent to ${email}. Mail from a new domain often lands in spam, so you may want to tell them to check there.`,
-  declined: (email: string) => `Declined ${email}.`,
-  actionFailed: "That didn't work. Nothing was changed.",
-  invites: "Invites",
-  invitesLead: "Make a code to hand to someone directly. It's shown once.",
-  days: "Valid for (days)",
-  createInvite: "Create invite",
-  inviteCode: "Invite code",
-  inviteLink: "Sign-in link",
-  copy: "Copy",
-  copied: "Copied",
-  users: "Users",
-  userColumns: { email: "Email", name: "Name", role: "Role", status: "Status", joined: "Joined", key: "AI key", today: "Requests today", actions: "" },
-  reports: "Reported answers",
-  noReports: "No reports yet.",
-  reportColumns: { when: "When", email: "Email", question: "Question", note: "Note", status: "Status", actions: "" },
-  reportStatus: { open: "Open", resolved: "Resolved" } as Record<string, string>,
-  openTrace: "Open trace",
-  resolve: "Resolve",
-  traceGone: "This trace has expired (traces are kept 30 days).",
-  traceTitle: "Trace",
-  traceQuestion: "Question",
-  traceDecomposition: "Decomposition",
-  traceCalls: (n: number) => `Model calls (${n})`,
-  traceAnswer: "Answer",
-  traceError: "Error",
-  tracePrompt: "Prompt",
-  traceReply: "Reply",
-  traceClose: "Close trace",
-  hasKey: "Saved", noKey: "None",
+  title: "Yönetim",
+  forbidden: "Bu sayfa yöneticiler içindir.",
+  loadFailed: "Yüklenemedi. Tekrar denemek için sayfayı yenile.",
+  waitlist: "Bekleme listesi",
+  noRequests: "Henüz istek yok.",
+  columns: { email: "E-posta", reading: "Okuduğu", requested: "İstek tarihi", status: "Durum", actions: "" },
+  status: { pending: "Bekliyor", invited: "Davet edildi", declined: "Reddedildi" } as Record<string, string>,
+  approve: "Onayla",
+  decline: "Reddet",
+  approved: (email: string) => `${email} adresine davet gönderildi. Yeni bir alan adından gelen postalar sık sık spam'e düşer; ona orayı da kontrol etmesini söylemek isteyebilirsin.`,
+  declined: (email: string) => `${email} reddedildi.`,
+  actionFailed: "İşlem olmadı. Hiçbir şey değişmedi.",
+  invites: "Davetler",
+  invitesLead: "Doğrudan birine verebileceğin bir kod oluştur. Yalnızca bir kez gösterilir.",
+  days: "Geçerlilik (gün)",
+  createInvite: "Davet oluştur",
+  inviteCode: "Davet kodu",
+  inviteLink: "Giriş bağlantısı",
+  copy: "Kopyala",
+  copied: "Kopyalandı",
+  users: "Kullanıcılar",
+  userColumns: { email: "E-posta", name: "Ad", role: "Rol", status: "Durum", joined: "Katılım", key: "Yapay zeka anahtarı", today: "Bugünkü istekler", actions: "" },
+  reports: "Bildirilen cevaplar",
+  noReports: "Henüz bildirim yok.",
+  reportColumns: { when: "Ne zaman", email: "E-posta", question: "Soru", note: "Not", status: "Durum", actions: "" },
+  reportStatus: { open: "Açık", resolved: "Çözüldü" } as Record<string, string>,
+  openTrace: "İzi aç",
+  resolve: "Çözüldü say",
+  traceGone: "Bu iz süresi dolduğu için silindi (izler 30 gün saklanır).",
+  traceTitle: "İz",
+  traceQuestion: "Soru",
+  traceDecomposition: "Parçalama",
+  traceCalls: (n: number) => `Model çağrıları (${n})`,
+  traceAnswer: "Cevap",
+  traceError: "Hata",
+  tracePrompt: "İstem",
+  traceReply: "Yanıt",
+  traceClose: "İzi kapat",
+  hasKey: "Kayıtlı", noKey: "Yok",
 };
 
 // The entity profile's introduction under a reading position (written only from what has been read).
 export const PROFILE = {
-  introLabel: "Introduction so far",
-  introHint: "Written only from what you have read so far.",
+  introLabel: "Şimdiye kadarki tanıtım",
+  introHint: "Yalnızca şimdiye kadar okuduklarından yazıldı.",
 };
-
 
 // "Report this answer" under each answer (release step 4).
 export const REPORT = {
@@ -897,28 +896,28 @@ export const SETTINGS = {
     admin: "Bekleme listesi, davetler, kullanıcılar ve bildirimler.",
   } as Record<string, string>,
   // Account
-  accountMenu: "Account menu",
-  name: "Name", email: "Email", noName: "Not set",
-  methods: "Sign-in methods",
-  methodNames: { google: "Google", github: "GitHub", email: "Email link" } as Record<string, string>,
-  linkedSince: (when: string) => `Linked ${when}`,
-  justNow: "just now",
-  onDate: (date: string) => `on ${date}`,
-  emailAlways: (email: string) => `You can always sign in with a link emailed to ${email}.`,
-  connect: (name: string) => `Connect ${name}`,
-  connectHint: (email: string) => `Sign in with the account that uses ${email}; it is linked to this account by that address.`,
-  devices: "Signed-in devices",
-  thisDevice: "This device",
-  lastActive: (when: string) => `Last active ${when}`,
-  signedInAt: (when: string) => `Signed in ${when}`,
-  revoke: "Sign out",
-  revokeLabel: (device: string) => `Sign out ${device}`,
-  revokeOthers: "Sign out of other devices",
-  revokedOthers: (n: number) => (n === 1 ? "Signed out of 1 other device." : `Signed out of ${n} other devices.`),
-  onlyThisDevice: "You're signed in on this device only.",
-  devicesFailed: "Your devices couldn't be loaded. Try again.",
-  revokeFailed: "That device couldn't be signed out. Try again.",
-  signOutHere: "Sign out of this device",
+  accountMenu: "Hesap menüsü",
+  name: "Ad", email: "E-posta", noName: "Ayarlanmadı",
+  methods: "Giriş yöntemleri",
+  methodNames: { google: "Google", github: "GitHub", email: "E-posta bağlantısı" } as Record<string, string>,
+  linkedSince: (when: string) => `Bağlandı: ${when}`,
+  justNow: "az önce",
+  onDate: (date: string) => `${date} tarihinde`,
+  emailAlways: (email: string) => `Her zaman ${email} adresine gönderilen bağlantıyla giriş yapabilirsin.`,
+  connect: (name: string) => `${name} bağla`,
+  connectHint: (email: string) => `${email} adresini kullanan hesapla giriş yap; bu hesaba o adres üzerinden bağlanır.`,
+  devices: "Giriş yapılmış cihazlar",
+  thisDevice: "Bu cihaz",
+  lastActive: (when: string) => `Son etkinlik: ${when}`,
+  signedInAt: (when: string) => `Giriş: ${when}`,
+  revoke: "Çıkış yap",
+  revokeLabel: (device: string) => `${device} cihazından çıkış yap`,
+  revokeOthers: "Diğer cihazlardan çıkış yap",
+  revokedOthers: (n: number) => (n === 1 ? "Başka 1 cihazdan çıkış yapıldı." : `Başka ${n} cihazdan çıkış yapıldı.`),
+  onlyThisDevice: "Yalnızca bu cihazda giriş yapmışsın.",
+  devicesFailed: "Cihazların yüklenemedi. Tekrar dene.",
+  revokeFailed: "O cihazdan çıkış yapılamadı. Tekrar dene.",
+  signOutHere: "Bu cihazdan çıkış yap",
   // Usage (local mode: the Gemini daily budget)
   geminiToday: (left: number, limit: number) => `Bugün kalan Gemini isteği: ${left.toLocaleString("tr-TR")} / ${limit.toLocaleString("tr-TR")}`,
   requestsToday: (left: number, limit: number) => `Bugün kalan istek: ${left.toLocaleString("tr-TR")} / ${limit.toLocaleString("tr-TR")}`,
@@ -951,101 +950,101 @@ export const SETTINGS = {
   internals: "Teknik detayları göster",
   internalsHint: "Model adları, istek sayıları ve teknik hata mesajları.",
   // MCP connector
-  mcpWhat: "LORE runs an MCP server on this computer. Connect it and Claude (or any MCP client) can search your library, look up characters and walk the graph, with your reading position applied.",
-  mcpWhatHosted: "An MCP connector lets Claude Desktop, Claude Code or any MCP client search your library, look up characters and walk the graph, with your reading position applied.",
+  mcpWhat: "LORE bu bilgisayarda bir MCP sunucusu çalıştırır. Bağlarsan Claude (veya herhangi bir MCP istemcisi) kütüphanende arama yapabilir, karakterlere bakabilir ve grafikte gezebilir; okuma ilerlemen uygulanır.",
+  mcpWhatHosted: "MCP bağlantısı, Claude Desktop, Claude Code veya herhangi bir MCP istemcisinin kütüphanende arama yapmasını, karakterlere bakmasını ve grafikte gezmesini sağlar; okuma ilerlemen uygulanır.",
   mcpDesktop: "Claude Desktop",
-  mcpDesktopHint: "Add this to claude_desktop_config.json (Settings, Developer, Edit Config), then restart Claude Desktop.",
+  mcpDesktopHint: "Bunu claude_desktop_config.json dosyasına ekle (Settings, Developer, Edit Config), sonra Claude Desktop'ı yeniden başlat.",
   mcpCode: "Claude Code",
-  mcpCodeHint: "Run once in a terminal. Claude Code starts LORE itself when it needs it.",
+  mcpCodeHint: "Terminalde bir kez çalıştır. Claude Code gerektiğinde LORE'u kendisi başlatır.",
   mcpHttp: "HTTP",
-  mcpHttpHint: "For clients that connect over HTTP. Start the server, then point the client at the address. Loopback only.",
-  mcpHttpClaude: "Then, for Claude Code:",
-  mcpHttpCommand: "the HTTP start command", mcpHttpAddress: "the HTTP address", mcpCodeHttp: "the Claude Code HTTP command",
-  mcpCheck: "Check",
-  mcpChecking: "Checking…",
-  mcpOk: "The MCP server starts here.",
-  mcpFailed: "The MCP server can't start here.",
-  mcpCheckFailed: "The check couldn't run. Is LORE still running?",
-  mcpNoLibrary: "No library was found at this data directory yet.",
-  mcpTools: (n: number) => `The ${n} tools it exposes`,
-  mcpLoading: "Loading the connection details…",
+  mcpHttpHint: "HTTP üzerinden bağlanan istemciler için. Sunucuyu başlat, sonra istemciyi adrese yönlendir. Yalnızca yerel (loopback).",
+  mcpHttpClaude: "Sonra Claude Code için:",
+  mcpHttpCommand: "HTTP başlatma komutu", mcpHttpAddress: "HTTP adresi", mcpCodeHttp: "Claude Code HTTP komutu",
+  mcpCheck: "Kontrol et",
+  mcpChecking: "Kontrol ediliyor…",
+  mcpOk: "MCP sunucusu burada başlıyor.",
+  mcpFailed: "MCP sunucusu burada başlayamıyor.",
+  mcpCheckFailed: "Kontrol çalıştırılamadı. LORE hâlâ çalışıyor mu?",
+  mcpNoLibrary: "Bu veri klasöründe henüz kütüphane bulunamadı.",
+  mcpTools: (n: number) => `Sunduğu ${n} araç`,
+  mcpLoading: "Bağlantı bilgileri yükleniyor…",
   // MCP connector, hosted accounts
-  mcpAddress: "Server address",
-  mcpAddressLabel: "the MCP server address",
-  mcpTokens: "Access tokens",
-  mcpTokensHint: "A token lets one MCP client read your library: search it, look up characters and ask questions on your own AI provider key. It can't change anything or see your account settings. Make one per app, and revoke any you no longer use.",
-  mcpTokenName: "Token name",
-  mcpTokenNamePlaceholder: "e.g. Claude Code on my laptop",
-  mcpCreate: "Create token",
-  mcpCreating: "Creating…",
-  mcpTokenOnce: "Copy this token now. It won't be shown again.",
-  mcpTokenLabel: "the new token",
-  mcpTokenNone: "No tokens yet.",
-  mcpTokenMax: (n: number) => `You have ${n} tokens, the most allowed. Revoke one to make another.`,
-  mcpTokenWhen: (created: string, used: string | null) => `Created ${created}, ${used ? `last used ${used}` : "never used"}`,
+  mcpAddress: "Sunucu adresi",
+  mcpAddressLabel: "MCP sunucu adresi",
+  mcpTokens: "Erişim anahtarları",
+  mcpTokensHint: "Bir erişim anahtarı, tek bir MCP istemcisinin kütüphaneni okumasını sağlar: arama yapar, karakterlere bakar, kendi yapay zeka anahtarınla soru sorar. Hiçbir şeyi değiştiremez, hesap ayarlarını göremez. Her uygulama için ayrı bir tane oluştur, kullanmadıklarını iptal et.",
+  mcpTokenName: "Anahtar adı",
+  mcpTokenNamePlaceholder: "örn. Dizüstündeki Claude Code",
+  mcpCreate: "Anahtar oluştur",
+  mcpCreating: "Oluşturuluyor…",
+  mcpTokenOnce: "Bu anahtarı şimdi kopyala. Bir daha gösterilmez.",
+  mcpTokenLabel: "yeni anahtar",
+  mcpTokenNone: "Henüz anahtar yok.",
+  mcpTokenMax: (n: number) => `${n} anahtarın var, izin verilen en fazla sayı. Yenisi için birini iptal et.`,
+  mcpTokenWhen: (created: string, used: string | null) => `Oluşturuldu: ${created}, ${used ? `son kullanım: ${used}` : "hiç kullanılmadı"}`,
   mcpTokenPrefix: (prefix: string) => `${prefix}…`,
-  mcpTokenRevoke: "Revoke",
-  mcpTokenRevokeLabel: (name: string) => `Revoke ${name}`,
-  mcpTokenFailed: "The token couldn't be made. Try again.",
-  mcpTokenNameNeeded: "Give the token a name first.",
-  mcpTokensFailed: "Your tokens couldn't be loaded. Try again.",
-  mcpRevokeFailed: "That token couldn't be revoked. Try again.",
-  mcpSetup: "Connect a client",
-  mcpSetupHint: "Each snippet has the server address filled in. Create a token first and they include it; otherwise put your token where it says <your token>.",
+  mcpTokenRevoke: "İptal et",
+  mcpTokenRevokeLabel: (name: string) => `${name} anahtarını iptal et`,
+  mcpTokenFailed: "Anahtar oluşturulamadı. Tekrar dene.",
+  mcpTokenNameNeeded: "Önce anahtara bir ad ver.",
+  mcpTokensFailed: "Anahtarların yüklenemedi. Tekrar dene.",
+  mcpRevokeFailed: "O anahtar iptal edilemedi. Tekrar dene.",
+  mcpSetup: "İstemci bağla",
+  mcpSetupHint: "Her örnekte sunucu adresi doldurulmuş. Önce bir anahtar oluşturursan örneklere o da eklenir; yoksa <anahtarın> yazan yere kendi anahtarını koy.",
   mcpSetupCode: "Claude Code",
-  mcpSetupCodeHint: "Run once in a terminal.",
-  mcpSetupJson: "Any MCP client (JSON config)",
-  mcpSetupJsonHint: "For clients configured with an mcpServers file, such as a project's .mcp.json.",
+  mcpSetupCodeHint: "Terminalde bir kez çalıştır.",
+  mcpSetupJson: "Herhangi bir MCP istemcisi (JSON ayarı)",
+  mcpSetupJsonHint: "mcpServers dosyasıyla ayarlanan istemciler için, örneğin bir projenin .mcp.json dosyası.",
   mcpSetupCursor: "Cursor",
-  mcpSetupCursorHint: "Add this to ~/.cursor/mcp.json (or the project's .cursor/mcp.json).",
-  mcpTokenPlaceholder: "<your token>",
-  mcpCheckHosted: "LORE's MCP server is ready.",
-  mcpClaudeAi: "claude.ai and Claude Desktop",
+  mcpSetupCursorHint: "Bunu ~/.cursor/mcp.json dosyasına (veya projenin .cursor/mcp.json dosyasına) ekle.",
+  mcpTokenPlaceholder: "<anahtarın>",
+  mcpCheckHosted: "LORE'un MCP sunucusu hazır.",
+  mcpClaudeAi: "claude.ai ve Claude Desktop",
   mcpClaudeAiSteps: [
-    "In claude.ai, open Settings, then Connectors, and choose Add custom connector.",
-    "Name it LORE and paste the server address above. Leave the advanced settings empty.",
-    "Claude opens a LORE page: sign in if asked, then choose Allow.",
-    "Claude Desktop uses the same connectors as your claude.ai account.",
+    "claude.ai'da Settings, sonra Connectors'ı aç ve Add custom connector'ı seç.",
+    "Adını LORE yap ve yukarıdaki sunucu adresini yapıştır. Gelişmiş ayarları boş bırak.",
+    "Claude bir LORE sayfası açar: istenirse giriş yap, sonra Allow'u seç.",
+    "Claude Desktop, claude.ai hesabındaki bağlantıları kullanır.",
   ],
-  mcpClaudeAiOff: "Connecting from claude.ai needs this LORE server on an https address. Access tokens work everywhere else.",
-  mcpConnections: "Connected apps",
-  mcpConnectionsHint: "Apps you allowed from a LORE consent page. Disconnecting one ends its access at once.",
-  mcpConnectionsNone: "No apps connected yet.",
-  mcpConnectionWhen: (created: string, used: string | null) => `Connected ${created}, ${used ? `last used ${used}` : "not used yet"}`,
-  mcpDisconnect: "Disconnect",
-  mcpDisconnectLabel: (name: string) => `Disconnect ${name}`,
-  mcpConnectionsFailed: "Your connected apps couldn't be loaded. Try again.",
-  mcpDisconnectFailed: "That app couldn't be disconnected. Try again.",
-  copy: "Copy", copied: "Copied",
+  mcpClaudeAiOff: "claude.ai üzerinden bağlanmak için bu LORE sunucusunun https adresinde olması gerekir. Erişim anahtarları her yerde çalışır.",
+  mcpConnections: "Bağlı uygulamalar",
+  mcpConnectionsHint: "LORE izin sayfasından izin verdiğin uygulamalar. Bağlantıyı kesmek erişimi hemen sonlandırır.",
+  mcpConnectionsNone: "Henüz bağlı uygulama yok.",
+  mcpConnectionWhen: (created: string, used: string | null) => `Bağlandı: ${created}, ${used ? `son kullanım: ${used}` : "henüz kullanılmadı"}`,
+  mcpDisconnect: "Bağlantıyı kes",
+  mcpDisconnectLabel: (name: string) => `${name} bağlantısını kes`,
+  mcpConnectionsFailed: "Bağlı uygulamaların yüklenemedi. Tekrar dene.",
+  mcpDisconnectFailed: "O uygulamanın bağlantısı kesilemedi. Tekrar dene.",
+  copy: "Kopyala", copied: "Kopyalandı",
   // Your data
-  download: "Download my data",
-  downloadHint: "A zip of your chats (every question and answer) and your books' details: titles, authors, series and worlds. Your AI provider keys are never included.",
-  downloading: "Preparing…",
-  downloadFailed: "Your data couldn't be downloaded. Try again.",
-  libraryAt: "Your library lives here",
-  chatsAt: "Your chats are kept here",
-  backup: "To back it up",
-  backupHint: "Stop lore ui and any lore mcp first, then copy the folder. To restore, put it back in the same place.",
+  download: "Verilerimi indir",
+  downloadHint: "Sohbetlerinin (her soru ve cevap) ve kitaplarının bilgilerinin (ad, yazar, seri, dünya) zip dosyası. Yapay zeka anahtarların asla dahil edilmez.",
+  downloading: "Hazırlanıyor…",
+  downloadFailed: "Verilerin indirilemedi. Tekrar dene.",
+  libraryAt: "Kütüphanen burada",
+  chatsAt: "Sohbetlerin burada tutuluyor",
+  backup: "Yedeklemek için",
+  backupHint: "Önce lore ui ve lore mcp işlemlerini durdur, sonra klasörü kopyala. Geri yüklemek için aynı yere geri koy.",
   // Admin
-  adminLink: "Open the admin page",
-  openTab: (tab: string) => `Open ${tab} in Settings`,
-  adminHint: "Opens in this tab.",
+  adminLink: "Yönetim sayfasını aç",
+  openTab: (tab: string) => `Ayarlar'da ${tab} sekmesini aç`,
+  adminHint: "Bu sekmede açılır.",
 };
 
 // A friendly server error carries a reference the user can quote.
-export const reference = (id?: string) => (id ? ` Reference: ${id}` : "");
+export const reference = (id?: string) => (id ? ` Başvuru no: ${id}` : "");
 
 // Release step 6: the admin page's user controls and its log of admin actions.
 export const ADMIN_USERS = {
-  disable: "Disable", enable: "Enable", revoke: "Sign out everywhere", remove: "Delete",
-  confirmRemove: (email: string) => `Delete ${email} and all their data? This can't be undone.`,
-  yes: "Yes, delete", cancel: "Cancel",
-  disabled: (email: string) => `${email} is disabled and signed out.`,
-  enabled: (email: string) => `${email} can sign in again.`,
-  revoked: (email: string) => `${email} is signed out everywhere.`,
-  removed: (email: string) => `${email} was deleted.`,
-  events: "Admin log", noEvents: "No admin actions yet.",
-  eventColumns: { when: "When", admin: "Admin", action: "Action", target: "User" },
+  disable: "Devre dışı bırak", enable: "Etkinleştir", revoke: "Her yerden çıkış yaptır", remove: "Sil",
+  confirmRemove: (email: string) => `${email} ve tüm verileri silinsin mi? Bu geri alınamaz.`,
+  yes: "Evet, sil", cancel: "İptal",
+  disabled: (email: string) => `${email} devre dışı bırakıldı ve çıkış yaptırıldı.`,
+  enabled: (email: string) => `${email} yeniden giriş yapabilir.`,
+  revoked: (email: string) => `${email} her yerden çıkış yaptırıldı.`,
+  removed: (email: string) => `${email} silindi.`,
+  events: "Yönetim kaydı", noEvents: "Henüz yönetim işlemi yok.",
+  eventColumns: { when: "Ne zaman", admin: "Yönetici", action: "İşlem", target: "Kullanıcı" },
 };
 
 // The public homepage (release step 7): every string from docs/design/homepage.html, word for word. A segment list
@@ -1261,37 +1260,37 @@ export const LEGAL = {
 
 // Settings → AI providers in local mode: a self-hosted model on an OpenAI-compatible server (lore/web/local_model.py).
 export const LOCAL_MODEL = {
-  nowUsing: "Now using",
-  source: { saved: "chosen here", "lore.toml": "from lore.toml" } as Record<string, string>,
+  nowUsing: "Şu an kullanılan",
+  source: { saved: "burada seçildi", "lore.toml": "lore.toml'dan" } as Record<string, string>,
   activeLine: (name: string, model: string | null, where: string | null) =>
-    [name, model, where ? `at ${where}` : null].filter(Boolean).join(" · "),
-  cloudTitle: "Gemini, Claude or OpenAI",
-  cloudHint: "Cloud providers are set in lore.toml ([lore.llm] provider), with the key in an environment variable or ~/.config/lore. See docs/guide.md.",
-  title: "Local model",
-  lead: "A model on your own computer or network, served by llama-server, vLLM, LM Studio or Ollama (its /v1 address). Nothing leaves your machine.",
-  addressLabel: "Server address",
-  modelLabel: "Model name",
-  modelHint: "As the server knows it, e.g. qwen2.5:3b-instruct-q4_K_M on Ollama.",
-  keyLabel: "API key (optional)",
-  keyKept: "A key is saved. Leave this empty to keep it.",
-  keyPlaceholder: "Only if your server asks for one",
-  clearKey: "Forget the saved key",
-  test: "Test connection",
-  testing: "Testing… (a first request may load the model)",
-  testOk: (model: string, seconds: number) => `Connected: ${model} answered in ${seconds.toLocaleString("en")} s.`,
-  testFailed: "Couldn't connect.",
-  save: "Use this model",
-  saving: "Saving…",
-  saved: "Saved. Book processing and questions now use this model.",
-  overrides: "A model chosen here overrides [lore.llm] in lore.toml and runs every step: reading books, building the graph, and answering.",
-  remove: "Stop using it (back to lore.toml)",
-  removed: "Back to lore.toml.",
-  sizeNote: "Small models (under ~14B) make noticeably weaker graphs and answers; bigger is better.",
+    [name, model, where ? `adres: ${where}` : null].filter(Boolean).join(" · "),
+  cloudTitle: "Gemini, Claude veya OpenAI",
+  cloudHint: "Bulut sağlayıcıları lore.toml içinde ([lore.llm] provider) ayarlanır; anahtar ortam değişkeninde veya ~/.config/lore içinde durur. Bkz. docs/guide.md.",
+  title: "Yerel model",
+  lead: "Kendi bilgisayarında veya ağında çalışan, llama-server, vLLM, LM Studio ya da Ollama (/v1 adresi) ile sunulan bir model. Hiçbir şey makinenden dışarı çıkmaz.",
+  addressLabel: "Sunucu adresi",
+  modelLabel: "Model adı",
+  modelHint: "Sunucunun bildiği şekliyle, örn. Ollama'da qwen2.5:3b-instruct-q4_K_M.",
+  keyLabel: "API anahtarı (isteğe bağlı)",
+  keyKept: "Bir anahtar kayıtlı. Korumak için bunu boş bırak.",
+  keyPlaceholder: "Yalnızca sunucun istiyorsa",
+  clearKey: "Kayıtlı anahtarı unut",
+  test: "Bağlantıyı dene",
+  testing: "Deneniyor… (ilk istek modeli yükleyebilir)",
+  testOk: (model: string, seconds: number) => `Bağlandı: ${model} ${seconds.toLocaleString("tr-TR")} sn içinde cevap verdi.`,
+  testFailed: "Bağlanılamadı.",
+  save: "Bu modeli kullan",
+  saving: "Kaydediliyor…",
+  saved: "Kaydedildi. Kitap işleme ve sorular artık bu modeli kullanıyor.",
+  overrides: "Burada seçilen model lore.toml içindeki [lore.llm] ayarının yerine geçer ve her adımı çalıştırır: kitapları okuma, grafiği kurma ve cevaplama.",
+  remove: "Kullanmayı bırak (lore.toml'a dön)",
+  removed: "lore.toml'a dönüldü.",
+  sizeNote: "Küçük modeller (yaklaşık 14B altı) belirgin şekilde daha zayıf grafik ve cevap üretir; büyük olan daha iyidir.",
   errors: {
-    bad_request: "Check the address (it starts with http:// or https://) and the model name.",
-    unreachable: "LORE isn't reachable right now. Try again.",
+    bad_request: "Adresi (http:// veya https:// ile başlar) ve model adını kontrol et.",
+    unreachable: "LORE'a şu an ulaşılamıyor. Tekrar dene.",
   } as Record<string, string>,
-  saveFailed: "That couldn't be saved. Please try again.",
+  saveFailed: "Kaydedilemedi. Tekrar dene.",
 };
 
 // Self-host mode (LORE_SELFHOST): first-run setup, password sign-in, people and the AI provider for everyone.
@@ -1388,90 +1387,90 @@ export const SELFHOST = {
 // Settings → Reading progress sync: the step-by-step guide for someone who has never set up KOReader sync. Open until
 // sync is set up, then folded away. Menu names are KOReader's own.
 export const KOSYNC_GUIDE = {
-  toggle: "How do I set this up? (step by step)",
-  stepsLabel: "Setting up KOReader progress sync",
+  toggle: "Nasıl kurarım? (adım adım)",
+  stepsLabel: "KOReader okuma ilerlemesi eşitlemesini kurmak",
   koreader: "KOReader",
   koreaderUrl: "https://koreader.rocks",
-  newTab: "(opens in a new tab)",
-  install: "on your e-reader or phone (it\u2019s free; on Android it\u2019s in F-Droid and on its GitHub releases page).",
-  installPre: "Install ",
-  sameFile: "Put the same book file in both places: upload it to LORE, and copy that exact file to your device. Don\u2019t download"
-    + " the book again from somewhere else; KOReader recognises a book by its file, and another copy won\u2019t match.",
-  register: "In KOReader, open the book, tap the top of the screen, then Tools (the wrench) \u2192 Progress sync \u2192"
-    + " Register / Login. Make up a user name and password. KOReader\u2019s free server (sync.koreader.rocks) is used unless"
-    + " you set a Custom sync server.",
-  push: "In the same Progress sync menu, tick Automatically keep documents in sync, or read a little and choose Push"
-    + " progress from this device now.",
-  connect: "Here: enter the same server, user name and password, keep Standard and File contents, then Test connection,"
-    + " Save and Sync now.",
-  check: "The book shows Linked below, and your reading progress follows the chapter you\u2019re on in KOReader.",
-  notFound: "Shows \u201cNot found on the server\u201d? Push progress from KOReader once more, and check it\u2019s the same file.",
-  full: "The full guide",
+  newTab: "(yeni sekmede açılır)",
+  install: "uygulamasını e-okuyucuna veya telefonuna kur (ücretsiz; Android'de F-Droid'de ve GitHub sürümler sayfasında bulunur).",
+  installPre: "",
+  sameFile: "Aynı kitap dosyasını iki yere de koy: LORE'a yükle ve aynı dosyayı cihazına kopyala. Kitabı başka bir yerden"
+    + " tekrar indirme; KOReader kitabı dosyasından tanır, başka bir kopya eşleşmez.",
+  register: "KOReader'da kitabı aç, ekranın üstüne dokun, sonra Tools (İngiliz anahtarı) \u2192 Progress sync \u2192"
+    + " Register / Login yolunu izle. Bir kullanıcı adı ve parola belirle. Custom sync server ayarlamazsan KOReader'ın"
+    + " ücretsiz sunucusu (sync.koreader.rocks) kullanılır.",
+  push: "Aynı Progress sync menüsünde Automatically keep documents in sync seçeneğini işaretle ya da biraz oku ve Push"
+    + " progress from this device now seçeneğine bas.",
+  connect: "Burada: aynı sunucuyu, kullanıcı adını ve parolayı gir; Standard ve File contents seçili kalsın; sonra Bağlantıyı dene,"
+    + " Kaydet ve Şimdi eşitle.",
+  check: "Kitabın altında Bağlandı yazar ve okuma ilerlemen KOReader'da bulunduğun bölümü izler.",
+  notFound: "\u201cSunucuda bulunamadı\u201d mı yazıyor? KOReader'dan ilerlemeyi bir kez daha gönder ve aynı dosya olduğunu kontrol et.",
+  full: "Tam rehber",
   fullUrl: "https://github.com/Jatin-Roopchandani/LORE/blob/main/docs/guide.md#syncing-reading-progress-from-koreader",
-  fullRest: " covers other servers (Booklore, Komga, Kavita, Calibre-Web Automated) and how positions map to chapters.",
+  fullRest: " başka sunucuları (Booklore, Komga, Kavita, Calibre-Web Automated) ve konumların bölümlerle nasıl eşleştiğini anlatır (İngilizce).",
 };
 
 export const KOSYNC = {
-  title: "Reading progress sync",
-  lead: "Read on KOReader? Connect it here and LORE follows where you are in each book by itself, so answers never"
-    + " spoil what\u2019s ahead. LORE only reads your progress; it never changes it.",
-  servers: "Besides KOReader\u2019s free server, this works with your own koreader-sync-server, Booklore, Komga, Kavita"
-    + " and Calibre-Web Automated.",
-  advanced: "Other sync servers and options",
-  addressLabel: "Sync server",
+  title: "Okuma ilerlemesi eşitleme",
+  lead: "KOReader'da mı okuyorsun? Buradan bağla; LORE her kitapta nerede olduğunu kendisi takip eder, böylece cevaplar"
+    + " önünde olanı spoiler etmez. LORE ilerlemeni yalnızca okur, asla değiştirmez.",
+  servers: "KOReader'ın ücretsiz sunucusunun yanında kendi koreader-sync-server, Booklore, Komga, Kavita"
+    + " ve Calibre-Web Automated ile de çalışır.",
+  advanced: "Diğer eşitleme sunucuları ve seçenekler",
+  addressLabel: "Eşitleme sunucusu",
   addressPlaceholder: "https://sync.koreader.rocks",
   // KOReader's own free sync server, the one its Progress sync uses unless told otherwise.
   defaultServer: "https://sync.koreader.rocks",
-  useDefault: "Use KOReader\u2019s free server",
-  addressHint: "The server you signed in to in KOReader (Tools \u2192 Progress sync). Signed up there without changing"
-    + " anything? Use KOReader\u2019s free server.",
-  addressOther: "Another server: use the address you gave KOReader, with its path, e.g. \u2026/api/koreader (Booklore),"
-    + " \u2026/koreader (Komga) or \u2026/kosync (Calibre-Web Automated).",
-  addressHosted: "On lore.jrvn.site the address must start with https:// and be on the public internet.",
-  userLabel: "User name",
-  userHint: "Komga: put your Komga API key in User name.",
-  passwordLabel: "Password",
-  passwordKept: "A password is saved. Leave this empty to keep it.",
-  modeLabel: "Server type",
-  modes: { standard: "Standard KOSync", cwa: "Calibre-Web Automated (Basic auth)" } as Record<"standard" | "cwa", string>,
-  modeHint: "Standard servers get only a hash of your password, and LORE keeps only that. Calibre-Web Automated signs in with the password itself, so LORE keeps it, encrypted.",
-  hashLabel: "Match books by",
-  hashes: { binary: "File contents (KOReader's default)", filename: "File name" } as Record<"binary" | "filename", string>,
-  sameFile: "A book links only when the file on your e-reader is exactly the file you uploaded to LORE. A copy that was"
-    + " converted, downloaded again or edited by a library app (e.g. Calibre adding metadata) won\u2019t match.",
-  test: "Test connection",
-  testing: "Testing…",
-  testOk: "Connected: the sync server accepted your sign-in.",
-  testFailed: "Couldn't connect.",
-  save: "Save",
-  saving: "Saving…",
-  saved: "Saved. LORE syncs before each question and every 10 minutes.",
-  remove: "Turn off sync",
-  removed: "Sync is off. Your reading progress stays where it is.",
-  saveFailed: "That couldn't be saved. Please try again.",
-  syncNow: "Sync now",
-  syncing: "Syncing…",
-  never: "Not synced yet.",
-  lastSynced: (when: string) => `Last synced ${when}.`,
-  lastError: (message: string) => `The last sync didn't work: ${message}`,
-  moved: (titles: string[]) => (titles.length ? `Moved your progress in ${titles.join(", ")}.` : "Nothing new on the server."),
-  booksTitle: "Your books",
+  useDefault: "KOReader'ın ücretsiz sunucusunu kullan",
+  addressHint: "KOReader'da giriş yaptığın sunucu (Tools \u2192 Progress sync). Orada hiçbir şeyi değiştirmeden kayıt olduysan"
+    + " KOReader'ın ücretsiz sunucusunu kullan.",
+  addressOther: "Başka sunucu: KOReader'a verdiğin adresi yolu ile birlikte kullan, örn. \u2026/api/koreader (Booklore),"
+    + " \u2026/koreader (Komga) veya \u2026/kosync (Calibre-Web Automated).",
+  addressHosted: "lore.jrvn.site üzerinde adres https:// ile başlamalı ve herkese açık internette olmalı.",
+  userLabel: "Kullanıcı adı",
+  userHint: "Komga: Komga API anahtarını kullanıcı adına yaz.",
+  passwordLabel: "Parola",
+  passwordKept: "Bir parola kayıtlı. Korumak için bunu boş bırak.",
+  modeLabel: "Sunucu türü",
+  modes: { standard: "Standart KOSync", cwa: "Calibre-Web Automated (Basic auth)" } as Record<"standard" | "cwa", string>,
+  modeHint: "Standart sunucular parolanın yalnızca özetini (hash) alır ve LORE de yalnızca onu saklar. Calibre-Web Automated parolanın kendisiyle giriş yapar; bu yüzden LORE onu şifreli saklar.",
+  hashLabel: "Kitapları şuna göre eşle",
+  hashes: { binary: "Dosya içeriği (KOReader varsayılanı)", filename: "Dosya adı" } as Record<"binary" | "filename", string>,
+  sameFile: "Bir kitap yalnızca e-okuyucundaki dosya, LORE'a yüklediğin dosyayla birebir aynıysa bağlanır. Dönüştürülmüş,"
+    + " yeniden indirilmiş veya bir kütüphane uygulamasında (örn. Calibre'nin üst veri eklemesi) düzenlenmiş kopya eşleşmez.",
+  test: "Bağlantıyı dene",
+  testing: "Deneniyor…",
+  testOk: "Bağlandı: eşitleme sunucusu girişini kabul etti.",
+  testFailed: "Bağlanılamadı.",
+  save: "Kaydet",
+  saving: "Kaydediliyor…",
+  saved: "Kaydedildi. LORE her sorudan önce ve 10 dakikada bir eşitler.",
+  remove: "Eşitlemeyi kapat",
+  removed: "Eşitleme kapalı. Okuma ilerlemen olduğu yerde kalır.",
+  saveFailed: "Kaydedilemedi. Tekrar dene.",
+  syncNow: "Şimdi eşitle",
+  syncing: "Eşitleniyor…",
+  never: "Henüz eşitlenmedi.",
+  lastSynced: (when: string) => `Son eşitleme: ${when}.`,
+  lastError: (message: string) => `Son eşitleme olmadı: ${message}`,
+  moved: (titles: string[]) => (titles.length ? `İlerlemen şu kitaplarda güncellendi: ${titles.join(", ")}.` : "Sunucuda yeni bir şey yok."),
+  booksTitle: "Kitapların",
   statuses: {
-    linked: "Linked",
-    not_found: "Not found on the server",
-    unhashable: "Can't be linked (no original file)",
-    unchecked: "Not checked yet",
-    error: "Couldn't check",
+    linked: "Bağlandı",
+    not_found: "Sunucuda bulunamadı",
+    unhashable: "Bağlanamaz (özgün dosya yok)",
+    unchecked: "Henüz kontrol edilmedi",
+    error: "Kontrol edilemedi",
   } as Record<"linked" | "not_found" | "unhashable" | "unchecked" | "error", string>,
   statusHints: {
-    not_found: "Open it on your e-reader, or check it's the same file you uploaded.",
-    unhashable: "LORE no longer has the file you uploaded, so it can't work out KOReader's id for it.",
+    not_found: "E-okuyucunda aç ya da yüklediğin dosyayla aynı olduğunu kontrol et.",
+    unhashable: "LORE yüklediğin dosyayı artık saklamıyor; bu yüzden KOReader kimliğini hesaplayamaz.",
   } as Partial<Record<"linked" | "not_found" | "unhashable" | "unchecked" | "error", string>>,
-  percent: (fraction: number) => `${Math.round(fraction * 100)}%`,
+  percent: (fraction: number) => `%${Math.round(fraction * 100)}`,
   // The progress list and the Library: one short line per book.
   synced: (percent: string | null, device: string | null) =>
-    `Synced from KOReader${percent ? ` · ${percent}` : ""}${device ? ` · ${device}` : ""}`,
-  libraryTag: { linked: "KOReader: linked", not_found: "KOReader: not found", unhashable: "KOReader: can't link" } as
+    `KOReader'dan eşitlendi${percent ? ` · ${percent}` : ""}${device ? ` · ${device}` : ""}`,
+  libraryTag: { linked: "KOReader: bağlı", not_found: "KOReader: bulunamadı", unhashable: "KOReader: bağlanamaz" } as
     Partial<Record<"linked" | "not_found" | "unhashable" | "unchecked" | "error", string>>,
-  privacy: "LORE stores the server address, your user name, the password (or only its hash), and for each book its KOReader id and the last position it read.",
+  privacy: "LORE sunucu adresini, kullanıcı adını, parolayı (veya yalnızca özetini) ve her kitap için KOReader kimliğini ve okunan son konumu saklar.",
 };
