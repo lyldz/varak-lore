@@ -622,8 +622,8 @@ async def test_a_conclusion_left_with_one_checked_passage_is_dropped(config) -> 
 def test_a_conclusion_is_always_worded_as_an_inference() -> None:
     assert storymap.hedged("He appears to be her son.") == "He appears to be her son."
     assert storymap.hedged("He is likely her son.") == "He is likely her son."
-    assert storymap.hedged("The boy is her son.") == "The story suggests that the boy is her son."
-    assert storymap.hedged("Old Tam is Ren.") == "The story suggests that Old Tam is Ren."
+    assert storymap.hedged("The boy is her son.") == "Hikâye şunu düşündürüyor: The boy is her son."
+    assert storymap.hedged("Old Tam is Ren.") == "Hikâye şunu düşündürüyor: Old Tam is Ren."
 
 
 # --- round 2: no repeats ------------------------------------------------------------------

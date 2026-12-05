@@ -1078,14 +1078,11 @@ _LOWER_START = frozenset("the a an he she they his her their it its this that th
 
 def hedged(text: str) -> str:
     """`text` worded as an inference: as it is when it already says so ("appears
-    to", "suggests", "likely"), else after "The story suggests that"."""
+    to", "suggests", "likely"), else after "Hikâye şunu düşündürüyor:" (Turkish, like the rest of the answer)."""
     text = " ".join(text.split()).strip()
     if interpret.INTERPRETIVE_WORDING.search(text) or _HEDGE.search(text):
         return text
-    first, _, rest = text.partition(" ")
-    if first.casefold() in _LOWER_START:
-        first = first.casefold()
-    return f"The story suggests that {first} {rest}".strip()
+    return f"Hikâye şunu düşündürüyor: {text}"
 
 
 @dataclass
