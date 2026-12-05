@@ -257,7 +257,7 @@ ul.plain li,ol.plain li{overflow-wrap:anywhere}
 @media (max-width:900px){
   .app{height:auto;min-height:100%}
   .panes{grid-template-columns:1fr}
-  .pane.graphpane{order:-1;height:56vh}
+  .pane.graphpane{order:-1;height:max(560px,100svh)}
   .pane.chat{min-height:70vh}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
