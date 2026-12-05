@@ -395,12 +395,19 @@ def balanced_split(weights: Sequence[int], k: int) -> list[list[int]]:
 
 
 def chapter_label(chapters: Sequence[int], name: str | None = None) -> str:
-    """"Chapter 4", "Chapter 4 · The Name" when one named chapter, or
-    "Chapters 3–6" for several (first to last)."""
+    """The heading a reader sees (Turkish): "Bölüm 4", "Bölüm 4 · Ad" when one
+    named chapter, or "Bölüm 3–6" for several (first to last)."""
     first, last = min(chapters), max(chapters)
     if first != last:
-        return f"Chapters {first}–{last}"
-    return f"Chapter {first} · {name}" if name else f"Chapter {first}"
+        return f"Bölüm {first}–{last}"
+    return f"Bölüm {first} · {name}" if name else f"Bölüm {first}"
+
+
+def chapter_label_en(chapters: Sequence[int]) -> str:
+    """The English form the model is prompted with ("chapters 3–6 of Title"):
+    prompts stay English, only what the reader sees is translated."""
+    first, last = min(chapters), max(chapters)
+    return f"Chapters {first}–{last}" if first != last else f"Chapter {first}"
 
 
 def plan_stretches(chapters: Sequence[Chapter], titles: Mapping[str, str],
@@ -436,7 +443,7 @@ def plan_stretches(chapters: Sequence[Chapter], titles: Mapping[str, str],
         title = titles.get(book_id) or book_id
         for group in balanced_split([len(c.chunks) for c in mine], share[book_id]):
             members = tuple(mine[i] for i in group)
-            plain = chapter_label([numbers.get(c.key, c.chapter) for c in members])
+            plain = chapter_label_en([numbers.get(c.key, c.chapter) for c in members])
             label = chapter_label([numbers.get(c.key, c.chapter) for c in members],
                                   names.get(members[0].key) if len(members) == 1 else None)
             out.append(Stretch(book_id, members, label,
@@ -679,11 +686,10 @@ async def answer_recap(conn, kuzu, lance, question: str, models, recap: Recap, *
     stretches = plan_stretches(span.chapters, titles, numbers=span.numbers,
                                names=chapter_names(conn, sorted({c.book_id for c in span.chapters})))
     chapters = len(span.chapters)
-    found = (f"{len(span.beats)} beats" if span.beats
-             else f"{sum(len(c.chunks) for c in span.chapters)} passages")
+    found = (f"{len(span.beats)} olay" if span.beats
+             else f"{sum(len(c.chunks) for c in span.chapters)} pasaj")
     emit(on_event, "step", name="recap", state="done", part=None,
-         detail=f"{chapters} chapter{'s' if chapters != 1 else ''} · {found}" if chapters
-         else "nothing found")
+         detail=f"{chapters} bölüm · {found}" if chapters else "bulunamadı")
     if not stretches:
         if span.requested:
             return Answer(text=NOTHING_VISIBLE, passages=(), mode="empty", template="recap",
@@ -742,8 +748,8 @@ async def answer_recap(conn, kuzu, lance, question: str, models, recap: Recap, *
                 failures.append(outcome[1])
                 emit(on_event, "section", index=index, state="done", kind="section",
                      heading=stretch.heading, style="failed", text="", prose=[], claims=[],
-                     claims_range=None, passages=[], note="the section could not be written", **meta)
-                emit(on_event, "step", name="section", state="done", part=index, detail="failed")
+                     claims_range=None, passages=[], note="bu bölüm yazılamadı", **meta)
+                emit(on_event, "step", name="section", state="done", part=index, detail="başarısız")
                 continue
             section, claims, added = register_stretch(stretch, outcome[1], outcome[2], registry)
             if section is None:
@@ -752,14 +758,14 @@ async def answer_recap(conn, kuzu, lance, question: str, models, recap: Recap, *
                      heading=stretch.heading, style="empty", text="", prose=[], claims=[],
                      claims_range=None, passages=[], note=None, **meta)
                 emit(on_event, "step", name="section", state="done", part=index,
-                     detail="nothing found")
+                     detail="bulunamadı")
                 continue
             done.append(section)
             event = deep_module._section_event(index, "section", section, stretch.heading, claims,
                                                added, section.style)
             emit(on_event, "section", **(event | meta))
             emit(on_event, "step", name="section", state="done", part=index,
-                 detail=f"{len(claims)} claims")
+                 detail=f"{len(claims)} iddia")
     finally:
         for task in tasks:
             task.cancel()
@@ -777,7 +783,7 @@ async def answer_recap(conn, kuzu, lance, question: str, models, recap: Recap, *
          passages=[deep_module._passage_json(p) for p in passages])
     notes = [CHECK_SKIPPED_NOTE] if any(s.note and CHECK_SKIPPED_NOTE in s.note for s in done) else []
     if skipped:
-        notes.append("stopped at the request limit; not written: " + "; ".join(skipped))
+        notes.append("istek sınırında durdu; yazılmayanlar: " + "; ".join(skipped))
     return Answer(text=compose_recap(done, short), passages=tuple(passages), mode="graph",
                   template="recap", note="; ".join(notes) or None,
                   model=models.synthesis_model(), sub_questions=tuple(s.heading for s in done),

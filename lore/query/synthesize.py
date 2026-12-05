@@ -837,7 +837,7 @@ NOT_SUPPORTED = "not_supported"
 # Asked for, not enforced: the reason is shown to a human, and read only by
 # VERDICT_GUARD.
 MAX_REASON_WORDS = 12
-CHECK_SKIPPED_NOTE = "the faithfulness check did not run"
+CHECK_SKIPPED_NOTE = "doğruluk kontrolü çalışmadı"
 
 # REASON_FIRST (2026-11-09): the check gives its reason before its verdict.
 # Measured live (a production trace, Claude Sonnet as checker): asked for

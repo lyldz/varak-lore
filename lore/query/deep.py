@@ -943,7 +943,7 @@ async def answer_deep(conn, kuzu, lance, question: str, models, *, scope: Scope,
             log.exception("the deep planner failed")
     planned = validate_plan(raw, candidates) if raw is not None else []
     emit(on_event, "step", name="plan", state="done", part=None,
-         detail=f"{len(planned)} section" + ("s" if len(planned) != 1 else ""))
+         detail=f"{len(planned)} bölüm")
     if not planned:
         return None
     emit(on_event, "plan", scope=str(getattr(raw, "overview", "") or "").strip(),
@@ -991,8 +991,8 @@ async def answer_deep(conn, kuzu, lance, question: str, models, *, scope: Scope,
             failures.append(err)
             emit(on_event, "section", index=index, state="done", kind="section",
                  heading=section.heading, style="failed", text="", prose=[], claims=[],
-                 claims_range=None, passages=[], note="the section could not be written")
-            emit(on_event, "step", name="section", state="done", part=index, detail="failed")
+                 claims_range=None, passages=[], note="bu bölüm yazılamadı")
+            emit(on_event, "step", name="section", state="done", part=index, detail="başarısız")
             continue
         edges += result.edges
         for s in result.seeds:
@@ -1002,7 +1002,7 @@ async def answer_deep(conn, kuzu, lance, question: str, models, *, scope: Scope,
             emit(on_event, "section", index=index, state="done", kind="section",
                  heading=section.heading, style="empty", text="", prose=[], claims=[],
                  claims_range=None, passages=[], note=None)
-            emit(on_event, "step", name="section", state="done", part=index, detail="nothing found")
+            emit(on_event, "step", name="section", state="done", part=index, detail="bulunamadı")
             continue
         done.append(result.section)
         emit(on_event, "section",
@@ -1010,7 +1010,7 @@ async def answer_deep(conn, kuzu, lance, question: str, models, *, scope: Scope,
                               result.new_passages, result.section.style),
              title=section.focus)
         emit(on_event, "step", name="section", state="done", part=index,
-             detail=f"{len(result.claims)} claims")
+             detail=f"{len(result.claims)} iddia")
     if not done:
         if failures and len(failures) + len(skipped) == len(planned):
             raise failures[-1]  # nothing worked, and not for want of budget: say why
@@ -1036,7 +1036,7 @@ async def answer_deep(conn, kuzu, lance, question: str, models, *, scope: Scope,
     note_parts = [CHECK_SKIPPED_NOTE] if any(
         s.note and CHECK_SKIPPED_NOTE in s.note for s in sections) else []
     if skipped:
-        note_parts.append("stopped at the request limit; not written: " + "; ".join(skipped))
+        note_parts.append("istek sınırında durdu; yazılmayanlar: " + "; ".join(skipped))
     return Answer(
         text=compose_sections(sections, short), passages=tuple(passages), mode="graph",
         template="deep", note="; ".join(note_parts) or None,
@@ -1289,8 +1289,8 @@ async def answer_lenses(question: str, plan, retrieval, evidence: Evidence, mode
             unwritten += 1
             emit(on_event, "section", index=ri, state="done", kind="section", heading=heading,
                  style="failed", text="", prose=[], claims=[], claims_range=None, passages=[],
-                 note="the section could not be written")
-            emit(on_event, "step", name="section", state="done", part=ri, detail="failed")
+                 note="bu bölüm yazılamadı")
+            emit(on_event, "step", name="section", state="done", part=ri, detail="başarısız")
             continue
         start = mine[0]
         if got:
@@ -1306,7 +1306,7 @@ async def answer_lenses(question: str, plan, retrieval, evidence: Evidence, mode
         emit(on_event, "section", **_section_event(ri, "section", result, heading, owned,
                                                    fresh(mine), style),
              group=group_of[ri], group_title=group_titles[ri], title=titles[ri])
-        emit(on_event, "step", name="section", state="done", part=ri, detail=f"{len(owned)} claims")
+        emit(on_event, "step", name="section", state="done", part=ri, detail=f"{len(owned)} iddia")
     if (short and write_module.intro_repair_on()
             and all(getattr(x, "kind", "") == "limit" for x in short)):
         # INTRO_REPAIR for a lens answer: no reading (or fact summary) passed, so the
@@ -1343,7 +1343,7 @@ async def answer_lenses(question: str, plan, retrieval, evidence: Evidence, mode
                                                    close.style))
     notes = [skipped] if skipped else []
     if not_written:
-        notes.append("stopped at the request limit; not written: " + "; ".join(not_written))
+        notes.append("istek sınırında durdu; yazılmayanlar: " + "; ".join(not_written))
     return answer(compose_sections(sections, short), *notes, claims=final,
                   answer_style="sectioned", sections=tuple(sections), short_answer=short,
                   unwritten=unwritten)

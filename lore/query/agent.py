@@ -1177,7 +1177,7 @@ async def _answer(conn: sqlite3.Connection, kuzu, lance, question: str, models: 
             check_steps.close(answer)
     if check_steps is None or not (check_steps.ran or check_steps.composed):
         emit(on_event, "step", name="write", state="done", part=None,
-             detail=f"{len(answer.claims)} claims")
+             detail=f"{len(answer.claims)} iddia")
     # The subgraph the UI draws: the evidence edges rows came from, and the
     # entities every part seeded from. Not populated on the empty/no-seed
     # early returns above -- there is no graph evidence or seed there, and

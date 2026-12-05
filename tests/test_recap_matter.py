@@ -42,7 +42,7 @@ def test_recap_section_headings_use_the_books_own_numbers():
     chapters = [Chapter("b", seq, (Chunk(f"b:{seq}:0", "b", seq, "x"),)) for seq in (5, 6, 7)]
     numbers = {("b", 5): 1, ("b", 6): 2, ("b", 7): 3}
     got = plan_stretches(chapters, {"b": "Scarlet"}, max_sections=1, numbers=numbers)
-    assert [s.heading for s in got] == ["Chapters 1–3"]
+    assert [s.heading for s in got] == ["Bölüm 1–3"]
     assert got[0].focus == "chapters 1–3 of Scarlet"
     # Without numbers (an unclassified book) the raw chapter_seq is shown, as before.
-    assert plan_stretches(chapters, {"b": "Scarlet"}, max_sections=1)[0].heading == "Chapters 5–7"
+    assert plan_stretches(chapters, {"b": "Scarlet"}, max_sections=1)[0].heading == "Bölüm 5–7"

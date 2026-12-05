@@ -1453,7 +1453,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     except Exception:  # noqa: BLE001 -- a failed selection costs this path, not the answer
         log.exception("the story-map selection failed")
     if selection is None:
-        emit(on_event, "step", name="plan", state="done", part=None, detail="failed")
+        emit(on_event, "step", name="plan", state="done", part=None, detail="başarısız")
         return None
     arcs = list(selection.arcs)
     if kind == FACTUAL:
@@ -1616,7 +1616,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
          passages=[deep_module._passage_json(p) for p in passages])
     notes = [CHECK_SKIPPED_NOTE] if any(s.note and CHECK_SKIPPED_NOTE in s.note for s in done) else []
     if skipped:
-        notes.append("stopped at the request limit; not written: " + "; ".join(skipped))
+        notes.append("istek sınırında durdu; yazılmayanlar: " + "; ".join(skipped))
     return Answer(
         text=compose_sections(done, short), passages=tuple(passages), mode="graph",
         template="storymap", note="; ".join(notes) or None, model=models.synthesis_model(),

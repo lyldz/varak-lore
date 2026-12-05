@@ -529,7 +529,7 @@ async def test_the_request_budget_stops_further_sections(config, monkeypatch):
     assert [s.heading for s in answer.sections] == ["The traveller"]
     skipped = [e for e in of(events, "section") if e["state"] == "skipped"]
     assert [(e["index"], e["heading"], e["reason"]) for e in skipped] == [(1, "The road", "budget")]
-    assert "stopped at the request limit; not written: The road" in answer.note
+    assert "istek sınırında durdu; yazılmayanlar: The road" in answer.note
     assert answer.requests <= deep.DEEP_MAX_REQUESTS
     assert len(scripted.prompts("claims")) == 1
 
@@ -865,7 +865,7 @@ async def test_the_real_search_stops_sections_when_the_ledger_is_spent(config, m
     monkeypatch.setattr(tools, "_build_models", lambda cfg: scripted.models())
     result = await tools.lore_search(config, GENERAL, world=ALPHA)
     assert [s["heading"] for s in result["sections"]] == ["The traveller"]
-    assert "not written: The road" in result["note"]
+    assert "yazılmayanlar: The road" in result["note"]
 
 
 # --- headings are never cut inside a word -------------------------------------------

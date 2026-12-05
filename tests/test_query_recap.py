@@ -92,7 +92,7 @@ def test_balanced_split_is_consecutive_non_empty_and_even() -> None:
 
 def test_a_short_span_is_one_section_and_a_long_one_is_capped() -> None:
     short = plan_stretches([_chapter("b", 1, 4), _chapter("b", 2, 4)], {"b": "Alpha"})
-    assert [s.heading for s in short] == ["Chapters 1–2"]
+    assert [s.heading for s in short] == ["Bölüm 1–2"]
     assert short[0].focus == "chapters 1–2 of Alpha" and short[0].group == ""
     whole = plan_stretches([_chapter("b", c, 12) for c in range(1, 21)], {"b": "Alpha"})
     assert len(whole) == recap_module.RECAP_MAX_SECTIONS
@@ -109,12 +109,12 @@ def test_sections_never_cross_books_and_are_grouped_by_book() -> None:
 
 
 def test_chapter_label() -> None:
-    assert chapter_label([4]) == "Chapter 4" and chapter_label([6, 3, 4]) == "Chapters 3–6"
+    assert chapter_label([4]) == "Bölüm 4" and chapter_label([6, 3, 4]) == "Bölüm 3–6"
 
 
 def test_a_thin_chapter_gets_passages_spread_over_it() -> None:
     chapters = (_chapter("b", 1, 6), _chapter("b", 2, 6), _chapter("b", 3, 6))
-    stretch = recap_module.Stretch("b", chapters, "Chapters 1–3", "chapters 1–3 of B")
+    stretch = recap_module.Stretch("b", chapters, "Bölüm 1–3", "chapters 1–3 of B")
     beats = [_beat("b", 1, i, seq=i) for i in range(5)] + [_beat("b", 2, 0, seq=2)]
     evidence, shown = section_evidence(stretch, beats, 100_000)
     by_chapter = {c: [p.chunk_id for p in evidence.passages if p.chapter_seq == c] for c in (1, 2, 3)}
@@ -129,7 +129,7 @@ def test_a_thin_chapter_gets_passages_spread_over_it() -> None:
 
 def test_a_tight_budget_still_represents_every_chapter() -> None:
     chapters = tuple(_chapter("b", c, 8, chars=900) for c in range(1, 6))
-    stretch = recap_module.Stretch("b", chapters, "Chapters 1–5", "chapters 1–5 of B")
+    stretch = recap_module.Stretch("b", chapters, "Bölüm 1–5", "chapters 1–5 of B")
     beats = [_beat("b", c, i, seq=i) for c in range(1, 6) for i in range(8)]
     evidence, _ = section_evidence(stretch, beats, 5 * 1000)
     assert {p.chapter_seq for p in evidence.passages} == {1, 2, 3, 4, 5}
@@ -138,7 +138,7 @@ def test_a_tight_budget_still_represents_every_chapter() -> None:
 
 def test_a_book_without_beats_is_recapped_from_passages_spread_across_it() -> None:
     chapters = tuple(_chapter("b", c, 9) for c in range(1, 5))
-    stretch = recap_module.Stretch("b", chapters, "Chapters 1–4", "chapters 1–4 of B")
+    stretch = recap_module.Stretch("b", chapters, "Bölüm 1–4", "chapters 1–4 of B")
     evidence, shown = section_evidence(stretch, [], 100_000)
     assert shown == [] and evidence.timeline == ()
     for c in range(1, 5):
@@ -347,7 +347,7 @@ async def test_a_book_span_and_a_chapter_range(config) -> None:
     scripted = RecapModels(Recap("chapters", book="Hollow Gate", first=2, last=3))
     answer, _ = await ask(config, scripted, question="Recap chapters 2 to 3 of Hollow Gate.")
     assert {(p.book_id, p.chapter_seq) for p in answer.passages} == {("hb1", 2), ("hb1", 3)}
-    assert [s.heading for s in answer.sections] == ["Chapters 2–3"]
+    assert [s.heading for s in answer.sections] == ["Bölüm 2–3"]
 
 
 async def test_a_book_by_its_number_in_the_series(config) -> None:
@@ -394,7 +394,7 @@ async def test_the_fallback_without_beats_spreads_passages(config) -> None:
     assert "Story beats:" not in joined
     done = next(e for e in events if e["type"] == "step" and e["name"] == "recap"
                 and e["state"] == "done")
-    assert "passages" in done["detail"]
+    assert "pasaj" in done["detail"]
 
 
 async def test_another_world_is_never_read(config) -> None:
@@ -513,7 +513,7 @@ async def test_each_recap_section_stages_its_entities_and_relationships_for_the_
 
 def test_stretch_graph_is_empty_without_a_graph_or_linked_beats() -> None:
     chapters = (_chapter("b", 1, 1),)
-    stretch = recap_module.Stretch("b", chapters, "Chapter 1", "chapter 1 of B")
+    stretch = recap_module.Stretch("b", chapters, "Bölüm 1", "chapter 1 of B")
     assert recap_module.stretch_graph(None, stretch, [_beat("b", 1, 0)], Scope(), {}) == ([], [])
 
 
@@ -522,12 +522,12 @@ def test_a_one_chapter_section_is_headed_with_the_chapters_own_name() -> None:
     out = recap_module.plan_stretches(chapters, {"b": "B"}, per_section=20,
                                       numbers={("b", 5): 1, ("b", 6): 2, ("b", 7): 3},
                                       names={("b", 5): "Mr. Ana", ("b", 7): "The Gate"})
-    assert [s.heading for s in out] == ["Chapter 1 · Mr. Ana", "Chapter 2", "Chapter 3 · The Gate"]
+    assert [s.heading for s in out] == ["Bölüm 1 · Mr. Ana", "Bölüm 2", "Bölüm 3 · The Gate"]
     assert out[0].focus == "chapter 1 of B"  # what the claims step is asked: no name in it
     joined = recap_module.plan_stretches(chapters, {"b": "B"}, per_section=60,
                                          numbers={("b", 5): 1, ("b", 6): 2, ("b", 7): 3},
                                          names={("b", 5): "Mr. Ana"})
-    assert [s.heading for s in joined] == ["Chapters 1–3"]
+    assert [s.heading for s in joined] == ["Bölüm 1–3"]
 
 
 async def test_sections_carry_no_repeated_subtitle_and_stay_in_story_order(config) -> None:

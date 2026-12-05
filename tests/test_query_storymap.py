@@ -449,7 +449,7 @@ async def test_a_failed_selection_answers_the_ordinary_way(config, story_map_on)
     scripted = MapModels(fail_selection=True)
     answer, events = await ask(config, scripted)
     assert answer.template != "storymap"
-    assert ("plan", "done", "failed") in [(e["name"], e["state"], e.get("detail"))
+    assert ("plan", "done", "başarısız") in [(e["name"], e["state"], e.get("detail"))
                                          for e in events if e["type"] == "step"]
     assert scripted.prompts("select")  # the existing path ran
 
