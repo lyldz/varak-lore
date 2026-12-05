@@ -594,13 +594,17 @@ async def _resolve_core(
     # Vole" meets "Ann Vole" while each keeps the id its own name hashes to.
     match_keys: dict[str, set[str]] = {}
 
-    # Embedding cache, filled lazily in batches: the first time a mention needs
-    # an embedding (pass 2), the texts of the next mentions are fetched in the
-    # same call, so a cloud embedder (e.g. Gemini) gets a few batched requests
-    # instead of one per mention, and a load that never reaches pass 2 (exact
-    # name joins only) embeds nothing.
+    # Pre-embed all unique mention texts in one batched call so cloud embedders
+    # (e.g. Gemini) spend ~14 batched requests instead of ~1,000+ single calls.
     text_vectors: dict[str, list[float]] = {}
-    PREFETCH = 64
+    all_mention_texts = list(dict.fromkeys(
+        f"{m.name} — {m.context}"
+        for m in ordered_mentions
+        if normalize_name(m.name)
+    ))
+    if all_mention_texts:
+        pre_vecs = await embed(all_mention_texts)
+        text_vectors = dict(zip(all_mention_texts, pre_vecs))
 
     # Progress (lore.progress): one step per mention, the long part of a load
     # (each may embed). Reported before each, and once more when all are done.
@@ -919,16 +923,6 @@ async def _resolve_core(
                 if c_text not in text_vectors and c_text not in missing_texts:
                     missing_texts.append(c_text)
             if missing_texts:
-                seen = set(missing_texts)
-                for nxt in ordered_mentions[index + 1:]:
-                    if len(missing_texts) >= PREFETCH:
-                        break
-                    if not normalize_name(nxt.name):
-                        continue
-                    n_text = f"{nxt.name} — {nxt.context}"
-                    if n_text not in text_vectors and n_text not in seen:
-                        seen.add(n_text)
-                        missing_texts.append(n_text)
                 embedded = await embed(missing_texts)
                 for txt, vec in zip(missing_texts, embedded):
                     text_vectors[txt] = vec
