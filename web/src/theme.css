@@ -675,3 +675,4 @@ a.tbtn.primary{color:var(--panel)}
 .classics-text .meta,.lib-source{font:11px var(--f-mono);color:var(--muted)}
 .classics-source,.lib-source{font-size:11px;color:var(--accent)}
 .classics-item .tbtn{flex:none}
+.mark small.build-tag{text-transform:none;letter-spacing:.02em;opacity:.8;font-size:10.5px}

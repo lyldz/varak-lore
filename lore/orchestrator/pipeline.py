@@ -86,7 +86,7 @@ class ProviderSwitch(QuotaStop):
     """
 
 
-SWITCH_REASON = "Paused: you switched AI provider. Continuing with your new choice."
+SWITCH_REASON = "Duraklatıldı: yapay zeka sağlayıcını değiştirdin. Yeni seçiminle devam ediliyor."
 
 JobRefused = jobs.JobRefused  # run_book will not start (see jobs.py)
 

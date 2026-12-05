@@ -72,6 +72,8 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile
+      args:
+        LORE_BUILD: ${LORE_BUILD:-}
     command: ["lore", "ui", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "${LORE_BIND:-0.0.0.0}:${LORE_PORT:-8080}:8000"

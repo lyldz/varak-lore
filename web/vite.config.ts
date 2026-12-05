@@ -1,7 +1,24 @@
 /// <reference types="vitest" />
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { themeCss } from "./src/themes";
+
+// The version shown in the top bar: "v0.4.0 · #123 (abc1234)". The commit number is the GitHub commit count of the
+// checkout; a Docker build has no .git, so deploy/update.sh passes it as LORE_BUILD (see deploy/Dockerfile).
+function buildLabel(): string {
+  let version = "";
+  try { version = /__version__\s*=\s*"([^"]+)"/.exec(readFileSync("../lore/__init__.py", "utf8"))?.[1] ?? ""; } catch { /* no source tree */ }
+  let build = process.env.LORE_BUILD ?? "";
+  if (!build) {
+    try {
+      const sh = (c: string) => execSync(c, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+      build = `#${sh("git rev-list --count HEAD")} (${sh("git rev-parse --short HEAD")})`;
+    } catch { /* not a git checkout */ }
+  }
+  return [version && `v${version}`, build].filter(Boolean).join(" · ") || "dev";
+}
 
 // Every theme becomes a [data-theme] block in a stylesheet linked first in the page head, so the theme chosen before
 // first paint (public/theme-boot.js) styles the very first frame. A file, not an inline <style>: the
@@ -31,6 +48,7 @@ const themes: Plugin = {
 
 export default defineConfig({
   plugins: [react(), themes],
+  define: { __LORE_BUILD__: JSON.stringify(buildLabel()) },
   // Fonts are never inlined as data: URIs (Vite inlines files under 4 KB), so a CSP of font-src 'self' loads them all.
   // The manifest names each page chunk's CSS, which the pre-rendered public pages link in their head (scripts/prerender.tsx).
   build: { outDir: "../lore/web/static", emptyOutDir: true, manifest: true,

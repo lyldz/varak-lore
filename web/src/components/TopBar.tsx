@@ -34,7 +34,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       {onToggleHistory && (
         <button className="tbtn" type="button" aria-expanded={historyOpen} aria-controls="history-panel" title={HISTORY.toggleLabel(historyOpen)} onClick={onToggleHistory}>{HISTORY.open}</button>
       )}
-      <span className="mark"><LoreMark />LORE<small>Reader</small></span>
+      <span className="mark"><LoreMark />LORE<small>Okuyucu</small><small className="build-tag" title="Sürüm ve GitHub commit numarası">{typeof __LORE_BUILD__ === "string" ? __LORE_BUILD__ : "dev"}</small></span>
       <span className="spacer" />
       <div className="tools">
         <WorldSelector worlds={worlds} world={world} onChange={onWorldChange} />

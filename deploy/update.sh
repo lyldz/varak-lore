@@ -88,6 +88,7 @@ if docker image inspect "lore:$tag" >/dev/null 2>&1; then
 else
   log "building lore:$tag"
   if ! nice -n "$BUILD_NICE" docker build -f "$REPO/deploy/Dockerfile" \
+        --build-arg "LORE_BUILD=#$(git -C "$REPO" rev-list --count HEAD 2>/dev/null || echo 0) (${commit:0:7})" \
         --label "org.opencontainers.image.revision=$commit" -t "lore:$tag" "$REPO"; then
     back_to_previous_checkout
     die "image build failed; nothing was changed"

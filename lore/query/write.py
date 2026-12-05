@@ -268,7 +268,7 @@ class Prose(_StoryProse):
     sentences: list[Sentence]
 
 # Rendered by code, never by the model.
-UNANSWERED_LEAD = "The passages found don't answer:"
+UNANSWERED_LEAD = "Bulunan pasajların yanıtlamadığı noktalar:"
 
 
 WRITER_PROMPT = """Write the answer to the question from the numbered facts below.
@@ -1539,7 +1539,7 @@ def compose_text(prose: Sequence[ProseSentence], unanswered: Sequence[str] = (),
     return text
 
 
-SHORT_ANSWER_HEADING = "Short answer"
+SHORT_ANSWER_HEADING = "Kısa cevap"
 
 
 def compose_answer(short: Sequence[ProseSentence], prose: Sequence[ProseSentence],
@@ -1553,7 +1553,7 @@ def compose_answer(short: Sequence[ProseSentence], prose: Sequence[ProseSentence
     return lead + ("\n\n" + body if body else "")
 
 
-CONTENTS_HEADING = "Contents"
+CONTENTS_HEADING = "İçindekiler"
 
 
 def compose_sections(sections: Sequence, short: Sequence[ProseSentence] = ()) -> str:

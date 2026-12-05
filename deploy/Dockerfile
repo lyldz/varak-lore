@@ -13,6 +13,9 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --fetch-retries=5
 COPY web/ ./
+# The build number shown in the top bar (deploy/update.sh passes it; this stage has no .git).
+ARG LORE_BUILD=
+ENV LORE_BUILD=$LORE_BUILD
 # tsc --noEmit, vite build into ../lore/web/static (see web/package.json).
 RUN mkdir -p ../lore/web/static && npm run build
 

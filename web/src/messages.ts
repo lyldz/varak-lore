@@ -1,4 +1,5 @@
 import type { ApiError, Depth, StepName } from "./types";
+import { aspectLabel, prettyPredicate } from "./predicates";
 
 // `settings`: a Settings tab that fixes it (a link to `#settings/<tab>` is shown under the message).
 export interface Msg { text: string; retry?: boolean; command?: string; settings?: "providers" | "usage" }
@@ -403,7 +404,7 @@ export const EXAMPLES = {
   group: (g: string) => `${g} hikâyede nasıl bir rol oynuyor?`,
 };
 
-const pretty = (p: string) => p.toLowerCase().replace(/_/g, " ");
+const pretty = prettyPredicate;
 /** The predicate a reader sees: an "uncategorized" edge shows its own extracted verb ("resembles"). */
 export const shownPredicate = (predicate: string, raw?: string | null) =>
   predicate === "UNCATEGORIZED" && raw ? raw : predicate;
@@ -421,7 +422,7 @@ export const EXPLORE = {
   noFacts: "Bu varlık için kayıtlı gerçek yok.",
   counts: (c: { beats: number; relations: number; chapters: number }) =>
     [`${c.beats} olay`, `${c.relations} bağlantı`, `${c.chapters} bölüm`].join(" \u00b7 "),
-  aspect: (name: string) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " "),
+  aspect: aspectLabel,
   chip: (book: string, chapter: number) => `${book} böl.${chapter}`,
   chipLabel: (book: string, chapter: number) => `${book}, ${chapter}. bölüm pasajını aç`,
   passageLoading: "Pasaj yükleniyor\u2026", passageFailed: "Pasaj yüklenemedi.",

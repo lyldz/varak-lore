@@ -1,5 +1,6 @@
 import type { AskState } from "./askReducer";
 import { EDGE_LABEL, WORLDS, shownPredicate } from "./messages";
+import { prettyPredicate } from "./predicates";
 import { edgeKey, type Edge, type SubgraphData, type WorldRef } from "./types";
 
 export type NodeState = "shown" | "dim";
@@ -37,7 +38,7 @@ export interface ViewOptions { hiddenBooks: Set<string>; hoverChunks: string[]; 
 /** The extractor's catch-all predicate: a relationship it could not name. */
 export const UNCATEGORIZED = "UNCATEGORIZED";
 
-const pretty = (p: string) => p.toLowerCase().replace(/_/g, " ");
+const pretty = prettyPredicate;
 const pairKey = (a: string, b: string) => (a < b ? `${a}<->${b}` : `${b}<->${a}`);
 const ranked = (counts: Map<string, number>) => [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 const topOf = (counts: Map<string, number>) => ranked(counts)[0]?.[0] ?? "";

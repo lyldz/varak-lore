@@ -28,7 +28,7 @@ from lore import tracing
 
 log = logging.getLogger("lore.web")
 
-GENERIC = "Something went wrong. Reference: {rid}"
+GENERIC = "Bir şeyler ters gitti. Başvuru no: {rid}"
 
 # The message is fixed: the server's own text may name a model, a provider's
 # reply, a path, or the ledger's per-model counts.

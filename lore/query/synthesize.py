@@ -49,7 +49,7 @@ if TYPE_CHECKING:  # write.py never imports this module, so no cycle at runtime
 
 Generate = Callable[[str, type[BaseModel]], Awaitable[BaseModel]]
 
-REFUSAL = "The loaded books do not contain enough to answer that."
+REFUSAL = "Yüklü kitaplar buna cevap vermek için yeterli bilgi içermiyor."
 
 MIN_QUOTE_WORDS = 4
 # Claims read per synthesis call (per part, under synthesize_parts). The
