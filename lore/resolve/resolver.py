@@ -25,7 +25,9 @@ from dataclasses import dataclass, field, replace
 
 from lore import progress
 from lore.resolve.disambiguation import Candidate, Question
-from lore.resolve.normalize import HONORIFICS, entity_id, leading_titles, normalize_name
+from lore.resolve.normalize import (
+    HONORIFICS, entity_id, leading_titles, match_name, normalize_name,
+)
 from lore.resolve.predicates import cosine
 from lore.resolve.unify import Equivalence, fold_map, majority_kinds
 
@@ -111,6 +113,10 @@ def name_tokens(normalized: str) -> frozenset[str]:
     name un-mergeable in pass 2. That is the safe direction: it can only
     under-merge, and pass 1 still collapses exact repeats of it.
     """
+    # A foreign title ("madame") stays a token on purpose. Dropping it would
+    # let "Madame Vole" nest inside "Arthur Vole" and fuse a mother with her
+    # son, which is what an English "Mrs. Vole" (normalized to "vole") already
+    # risks. Foreign-titled names join only on the exact `match_name` pass.
     return frozenset(
         token
         for token in normalized.split()
@@ -584,18 +590,17 @@ async def _resolve_core(
     raw_names: dict[str, set[str]] = {}  # every raw surface form seen, for display
     # Task 11a: every title an entity's surface forms carry ("major", "mr").
     titles: dict[str, set[str]] = {}
+    # `match_name` of every surface form: pass 1 also joins on it, so "M. Ann
+    # Vole" meets "Ann Vole" while each keeps the id its own name hashes to.
+    match_keys: dict[str, set[str]] = {}
 
-    # Pre-embed all unique mention texts in one batched call so cloud embedders
-    # (e.g. Gemini) spend ~14 batched requests instead of ~1,000+ single calls.
+    # Embedding cache, filled lazily in batches: the first time a mention needs
+    # an embedding (pass 2), the texts of the next mentions are fetched in the
+    # same call, so a cloud embedder (e.g. Gemini) gets a few batched requests
+    # instead of one per mention, and a load that never reaches pass 2 (exact
+    # name joins only) embeds nothing.
     text_vectors: dict[str, list[float]] = {}
-    all_mention_texts = list(dict.fromkeys(
-        f"{m.name} — {m.context}"
-        for m in ordered_mentions
-        if normalize_name(m.name)
-    ))
-    if all_mention_texts:
-        pre_vecs = await embed(all_mention_texts)
-        text_vectors = dict(zip(all_mention_texts, pre_vecs))
+    PREFETCH = 64
 
     # Progress (lore.progress): one step per mention, the long part of a load
     # (each may embed). Reported before each, and once more when all are done.
@@ -608,6 +613,7 @@ async def _resolve_core(
         mention_tokens = name_tokens(normalized)
         key = (mention.name, mention.kind, mention.book_id)
         mention_titles = leading_titles(mention.name)
+        matched = match_name(mention.name)
 
         def title_conflict(cid: str) -> bool:
             """Task 11a — this surface form and the entity carry only
@@ -642,7 +648,7 @@ async def _resolve_core(
                 for cid, aliases in alias_sets.items()
                 if kinds[cid] == mention.kind
                 and mention.book_id in books[cid]
-                and normalized in aliases
+                and (normalized in aliases or matched in match_keys[cid])
                 and not title_conflict(cid)
             ),
             None,
@@ -650,7 +656,16 @@ async def _resolve_core(
         if hit is not None:
             raw_names[hit].add(mention.name)
             titles[hit] |= mention_titles
+            match_keys[hit].add(matched)
             result.mention_map[key] = hit
+            if normalized not in alias_sets[hit]:
+                # Joined by `match_name` alone: a new alias, recorded so the
+                # id its own name hashes to points at the entity.
+                alias_sets[hit].add(normalized)
+                alias_tokens[hit] |= mention_tokens
+                result.aliases.append(AliasRecord(
+                    alias_id=entity_id(normalized, mention.kind),
+                    alias_name=mention.name, kind=mention.kind, canonical_id=hit))
             continue
 
         # Pass-2 name gate. Pass 2 embeds "{name} — {evidence sentence}" and
@@ -904,6 +919,16 @@ async def _resolve_core(
                 if c_text not in text_vectors and c_text not in missing_texts:
                     missing_texts.append(c_text)
             if missing_texts:
+                seen = set(missing_texts)
+                for nxt in ordered_mentions[index + 1:]:
+                    if len(missing_texts) >= PREFETCH:
+                        break
+                    if not normalize_name(nxt.name):
+                        continue
+                    n_text = f"{nxt.name} — {nxt.context}"
+                    if n_text not in text_vectors and n_text not in seen:
+                        seen.add(n_text)
+                        missing_texts.append(n_text)
                 embedded = await embed(missing_texts)
                 for txt, vec in zip(missing_texts, embedded):
                     text_vectors[txt] = vec
@@ -944,6 +969,7 @@ async def _resolve_core(
             books[chosen] = {mention.book_id}
             raw_names[chosen] = {mention.name}
             titles[chosen] = set(mention_titles)
+            match_keys[chosen] = {matched}
             if vector is not None:
                 # Reuse the vector already computed above instead of an
                 # extra embed call; entities created with no candidates to
@@ -959,6 +985,7 @@ async def _resolve_core(
             books[chosen].add(mention.book_id)
             raw_names[chosen].add(mention.name)
             titles[chosen] |= mention_titles
+            match_keys[chosen].add(matched)
             if is_new_alias:
                 result.aliases.append(
                     AliasRecord(

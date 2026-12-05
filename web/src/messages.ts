@@ -404,6 +404,9 @@ export const EXAMPLES = {
 };
 
 const pretty = (p: string) => p.toLowerCase().replace(/_/g, " ");
+/** The predicate a reader sees: an "uncategorized" edge shows its own extracted verb ("resembles"). */
+export const shownPredicate = (predicate: string, raw?: string | null) =>
+  predicate === "UNCATEGORIZED" && raw ? raw : predicate;
 export const EXPLORE = {
   modeLabel: "Grafik görünümü", modeAnswer: "Bu cevap", modeLibrary: "Kütüphane",
   panelLabel: "Varlık", edgeLabel: "İlişki", close: "Kapat", back: "Geri",
@@ -443,7 +446,8 @@ export const EXPLORE = {
   relationship: (a: string, b: string) => `${a} ile ${b} arasındaki ilişki nasıl gelişiyor?`,
   edgeBetween: (a: string, b: string) => `${a} ve ${b}`,
   noEdges: "Bu ikisi arasında kayıtlı ilişki yok.",
-  edgeStatement: (subject: string, predicate: string, object: string) => `${subject} ${pretty(predicate)} ${object}`,
+  edgeStatement: (subject: string, predicate: string, object: string, raw?: string | null) =>
+    `${subject} ${pretty(shownPredicate(predicate, raw))} ${object}`,
   searchLabel: "Varlık ara", searchPlaceholder: "Varlık ara\u2026", searchResults: "Eşleşen varlıklar",
   noMatches: "Eşleşen varlık bulunamadı.", searching: "Aranıyor\u2026",
   matchedAlias: (alias: string) => `diğer adı: ${alias}`,
