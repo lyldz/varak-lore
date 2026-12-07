@@ -86,12 +86,13 @@ Nothing here knows any library or any question.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
 import sqlite3
 from dataclasses import dataclass, field, replace
-from typing import Mapping, Sequence
+from typing import Collection, Mapping, Sequence
 
 from pydantic import BaseModel, model_validator
 
@@ -1105,7 +1106,8 @@ RESTATE_PROMPT = """These readings of a story did not stand a check against the 
 each says something the facts do not support (a detail, a name or a link they do
 not give). Restate each one so that it draws the same connection but says only
 what the facts support, still worded as a reading ("appears to", "the story
-strongly suggests"). Keep a link the facts support; leave out what they do not.
+strongly suggests"). Keep a link the facts support; leave out what they do not,
+and never say what the facts do not say or give.
 Return JSON with "readings": the restated readings, one per reading, in order.
 
 Facts:
@@ -1172,11 +1174,59 @@ async def checked_readings(question: str, items: Sequence[Inference], *, conn, s
     out.start = offset + 1
     number = {k: offset + i for i, k in enumerate(used, start=1)}
     for index, reading, good in standing:
+        text = without_source_talk(reading.text)
+        if not text:
+            continue
         mine = tuple(number[k] for k in good)
         out.standing[index] = ProseSentence(
-            text=reading.text, claims=mine, kind="reading",
+            text=text, claims=mine, kind="reading",
             passages=tuple(sorted({registry.claims[n - 1].passage for n in mine})))
     return out
+
+
+async def checked_apart(question: str, items: Sequence[Inference], alone: Collection[int], *,
+                        conn, scope: Scope, books: Mapping[str, BookInfo],
+                        titles: Mapping[str, str], models, registry: deep_module.Registry,
+                        max_chars: int = SECTION_CHARS) -> Readings:
+    """checked_readings, with each item in `alone` (indexes) checked on its own:
+    its own claims call over its own beats' passages, its own check and restate,
+    so a link the other readings' facts crowd out is still asked about. The rest
+    are checked together as before. One Readings, in `items`' indexes; the calls
+    run side by side, and the claims they add are the registry's from here on."""
+    alone = sorted(i for i in set(alone) if 0 <= i < len(items))
+    rest = [i for i in range(len(items)) if i not in alone]
+    groups = [[i] for i in alone] + ([rest] if rest else [])
+    claims_before, passages_before = len(registry.claims), len(registry.passages)
+
+    async def one(group: list[int]) -> tuple[list[int], Readings]:
+        try:
+            got = await checked_readings(question, [items[i] for i in group], conn=conn,
+                                         scope=scope, books=books, titles=titles,
+                                         models=models, registry=registry,
+                                         max_chars=max_chars)
+        except Exception:  # noqa: BLE001 -- the other readings stand without it
+            log.exception("a reading could not be checked")
+            got = Readings()
+        return group, got
+
+    out = Readings()
+    for group, got in await asyncio.gather(*(one(g) for g in groups)):
+        for local, sentence in got.standing.items():
+            out.standing[group[local]] = sentence
+    out.claims = list(registry.claims[claims_before:])
+    out.added = list(registry.passages[passages_before:])
+    out.start = claims_before + 1 if out.claims else 0
+    return out
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'“‘])")
+
+
+def without_source_talk(text: str) -> str:
+    """`text` without its sentences about what the facts or the story do not say
+    (ABOUT_THE_SOURCE): a checked reading keeps only what it reads into the story."""
+    return " ".join(s for s in _SENTENCE_END.split(" ".join(text.split()))
+                    if s and not ABOUT_THE_SOURCE.search(s))
 
 
 async def _restated(failed, kept: Sequence[Claim], passages, models, titles, books):
@@ -1473,7 +1523,8 @@ def drop_echoes(sections: Sequence[AnswerSection], short: Sequence[ProseSentence
 async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: Sequence[Claim],
                       passages: Sequence[Passage], models, *, answer: str = "",
                       answer_chunks: set[str] = frozenset(),
-                      position: ProseSentence | None = None, weighing: bool = False,
+                      position: ProseSentence | None = None,
+                      reading: ProseSentence | None = None, weighing: bool = False,
                       form: str = BROAD, book_titles: Mapping[str, str] | None = None,
                       books: Mapping[str, BookInfo] | None = None
                       ) -> tuple[ProseSentence, ...]:
@@ -1483,7 +1534,9 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
     (write.LEAD_LENGTH_RULE and its kin). One small call then asks whether it
     answers the question directly; when it does not, it is written once more,
     told why. For a question weighed both ways, the checked position opens it and
-    the writer is asked for facts only. A first draft none of whose sentences
+    the writer is asked for facts only. A checked reading that answers who the
+    subject is to others (`reading`: a shared event) opens it likewise. A first
+    draft none of whose sentences
     stands the check is written once more instead. A sentence about the facts
     themselves (what they do not give: ABOUT_THE_SOURCE) is never the reader's,
     and a question asking where is answered with the place (WHERE_GUIDE). Never
@@ -1513,12 +1566,13 @@ async def lead_answer(question: str, sections: Sequence[AnswerSection], claims: 
         # Nothing stood the check: written once more, told so.
         facts = await write(written_for + UNCHECKED_GUIDE)
     elif models.check is not None and not weighing:
-        verdict = await answers_directly(question, compose_text(facts), models.check)
+        opening = [reading] if reading is not None else []
+        verdict = await answers_directly(question, compose_text(opening + facts), models.check)
         if not verdict.answers:
             again = await write(written_for + RETRY_GUIDE.format(
                 why=" ".join(verdict.why.split()) or "it did not say what was asked."))
             facts = again or facts
-    chosen = ([position] if position is not None else []) + facts
+    chosen = [p for p in (position, reading) if p is not None] + facts
     if not chosen:  # no fact sentence anywhere: code's line, never an empty short answer
         return (ProseSentence(text=deep_module.NO_SUMMARY_LINE, claims=(), passages=(),
                               new_paragraph=True, kind="limit", short=True),)
@@ -1542,6 +1596,63 @@ WEIGH_HEADING = {INTERPRETIVE: "Karşıt görüş", COMPARISON: "Karşılaştır
 WEIGH_TITLE = "Diğer bakış açısının en güçlü gerekçesi"
 
 
+# A question about who someone really is, or everything about them: one whose
+# short answer a checked shared event may open.
+ABOUT_SOMEONE = re.compile(
+    r"\breally\b|\btrue (?:identity|name|self)\b|\breal (?:identity|name)\b|\beverything\b"
+    r"|\ball (?:about|we know|you know)\b|\btell me about\b", re.I)
+
+
+def _reader_text(text: str) -> str:
+    """`text` with its spaces made plain, or "" when it speaks of the machinery."""
+    text = " ".join(str(text or "").split())
+    return "" if internal(text) or MACHINE_WORDS.search(text) else text
+
+
+def _shared_task(conn: sqlite3.Connection, story: StoryMap, who, books, subject: str, models):
+    """The shared-event inferences (_shared_events) as a task run alongside the
+    selection, or None when no scene elsewhere matches (no call is made)."""
+    try:
+        pairs = identity_module.same_event(
+            conn, identity_module.name_origins(conn, who.names), books, met=who.met)
+    except Exception:  # noqa: BLE001 -- the answer goes on without it
+        log.exception("the same-event scenes could not be found")
+        return None
+    if not pairs or getattr(models, "check", None) is None:
+        return None
+    return asyncio.ensure_future(_shared_events(conn, story, who, subject, pairs, models))
+
+
+async def _shared_events(conn: sqlite3.Connection, story: StoryMap, who, subject: str,
+                         pairs, models) -> list[Inference]:
+    """One call asks whether each pair of scenes (identity.same_event: where one of
+    the subject's names begins, and a scene elsewhere) follows one person or thing
+    from one scene into the other, and if so what that makes the subject to the
+    people of the other scene. Each yes is an
+    Inference over the beats of both scenes, checked later like any reading (at
+    least two passages, restated once); a no or an unsure is dropped. A pair
+    whose two scenes do not both hold a beat of the map cannot be checked."""
+    prompt, shown = identity_module.shared_event_prompt(conn, subject, who.names, pairs)
+    try:
+        ask = getattr(models, "verdict", None) or models.synthesize
+        reply = await ask(prompt, identity_module.SharedEvents)
+    except Exception:  # noqa: BLE001 -- the answer goes on without it
+        log.exception("the shared-event question failed")
+        return []
+    yes = identity_module.parse_shared(reply, len(shown),
+                                       [n.name for n in who.names] or [subject],
+                                       clean=_reader_text)
+    log.info("shared events: %d asked, %d yes", len(shown), len(yes))
+    out = []
+    for i, conclusion in yes.items():
+        own, other = (set(x) for x in shown[i])
+        here = [b for b in story.beats if b.chunk_id in own]
+        there = [b for b in story.beats if b.chunk_id in other]
+        if here and there:
+            out.append(Inference(conclusion, tuple(here + there)))
+    return out
+
+
 async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Scope,
                           titles: Mapping[str, str], books: Mapping[str, BookInfo],
                           named_ids: Sequence[str] = (), book_ids: Sequence[str] | None = None,
@@ -1560,7 +1671,8 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     spend = deep_module.Spend()
     models = replace(models, synthesize=spend.counted(models.synthesize),
                      write=spend.counted(models.write) if models.write else None,
-                     check=spend.counted(models.check) if models.check else None)
+                     check=spend.counted(models.check) if models.check else None,
+                     verdict=spend.counted(models.verdict) if models.verdict else None)
     day_ok = models.spend_ok
     models = replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, TAIL_REQUESTS))
 
@@ -1586,6 +1698,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
     # The subject's names the reader has met, and the beats about the people and
     # things the graph ties to the subject (identity.py).
     subject, tied, tie_names = "", [], []
+    shared_task = None
     if named_ids:
         named = pair[:1] or pair_names(story, named_ids)[:1]
         if named:
@@ -1600,6 +1713,10 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
                 known_as=[n.name for n in who.names] or subject_names[:1],
                 tied_as=dict(who.tie_names))
             tied = [sid_of[b.id] for b in beats_tied][:MAX_HINT_IDS]
+            # Scenes elsewhere that may tell the event where one of the subject's
+            # names begins: asked about alongside the selection, one small call.
+            shared_task = _shared_task(conn, story, who, scope.books,
+                                       (asked or subject_names)[0], models)
             # The name the question uses (else the map's first), then the others
             # the reader knows.
             first = (asked or subject_names)[0]
@@ -1619,6 +1736,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             log.warning("the story-map selection was unusable: %r", raw)
     except Exception:  # noqa: BLE001 -- a failed selection costs this path, not the answer
         log.exception("the story-map selection failed")
+    shared = await shared_task if shared_task is not None else []
     if selection is None:
         emit(on_event, "step", name="plan", state="done", part=None, detail="başarısız")
         return None
@@ -1734,13 +1852,13 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             raise failures[-1]  # nothing worked, and not for want of budget: say why
         return None
 
-    # The readings, all checked in one round: the conclusions a reader can piece
+    # The readings, checked in one round (a shared event's apart): the conclusions a reader can piece
     # together that the sections have not already told, and (a judgement or a
     # comparison) the position and the strongest case against it.
     told = _sentences(done)
     chains = [Inference(t.chain, t.beats) for t in selection.threads if t.chain]
     conclusions: list[Inference] = []
-    for item in [*chains, *selection.inferences]:
+    for item in [*shared, *chains, *selection.inferences]:
         # A thread's chain first; a conclusion the sections or an earlier one told goes.
         if not retells(item.conclusion, [*told, *(c.conclusion for c in conclusions)],
                        READING_SHARE):
@@ -1755,12 +1873,16 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             ctr_at = len(items)
             items.append(selection.counter)
     position = None
+    opening: ProseSentence | None = None
     index = len(arcs)
     if items and (day_ok is None or day_ok()):
         try:
-            got = await checked_readings(question, items, conn=conn, scope=scope, books=books,
-                                         titles=titles, models=models, registry=registry,
-                                         max_chars=min(models.evidence_chars, SECTION_CHARS))
+            # A shared event's link is checked on its own (checked_apart).
+            got = await checked_apart(
+                question, items, [i for i, c in enumerate(conclusions)
+                                  if any(c is s for s in shared)],
+                conn=conn, scope=scope, books=books, titles=titles, models=models,
+                registry=registry, max_chars=min(models.evidence_chars, SECTION_CHARS))
         except Exception:  # noqa: BLE001 -- the sections stand without them
             log.exception("the story-map readings failed")
             got = Readings()
@@ -1769,6 +1891,12 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             p = got.standing.get(i)
             if p is not None and not retells(p.text, told + [q.text for q in pieces], READING_SHARE):
                 pieces.append(p)
+                if (opening is None and ABOUT_SOMEONE.search(question)
+                        and any(conclusions[i] is c for c in shared)):
+                    # Who someone really is, or everything about them: a checked
+                    # shared event says what they are to others, and opens the
+                    # short answer.
+                    opening = p
         position = got.standing.get(pos_at) if pos_at is not None else None
         against = got.standing.get(ctr_at) if ctr_at is not None else None
         if against is not None and retells(against.text, told + [q.text for q in pieces],
@@ -1797,7 +1925,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
         question, done, claims, passages,
         replace(models, spend_ok=deep_module.repair_budget(spend, day_ok, 0)),
         answer=selection.answer, answer_chunks=answer_chunks, position=position,
-        weighing=weighing, form=form, book_titles=titles, books=books)
+        reading=opening, weighing=weighing, form=form, book_titles=titles, books=books)
     done = drop_echoes(done, short)
     shown = open_questions(unsettled, claims, question, selection.answerable)
     if shown:

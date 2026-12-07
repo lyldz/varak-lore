@@ -197,6 +197,19 @@ kept most relevant first, one book at a time in turn, until 12,000 characters.
 Cutting by chapter instead kept the earliest chapters and lost the passages
 that answered the question.
 
+#### Recaps, and a title that is also a name
+
+A question the decomposer calls a recap is answered chapter by chapter from
+the stretch's beats (`lore/query/recap.py`), unless it names someone as its
+subject (`about_a_subject` in `lore/query/agent.py`; names inside a book title
+do not count). A title that is also a character's, faction's or place's name
+("The Lord of Ashmere", whose hero is the Lord of Ashmere) is read by the
+question's wording (`title_reading`): "catch me up on", "recap", "the plot of"
+mean the book; "who is", "tell me everything about", "what happened to" mean
+the namesake, who is then a seed and never recapped; anything else is left to
+the decomposer. The answer carries the other reading as `alternate` (a label
+and a question worded to route there), shown under it as a one-click link.
+
 #### Every question: a story map of the book so far
 
 Every question is answered from a story map (`lore/query/storymap.py`); the
@@ -235,7 +248,21 @@ they are to each other first, anything broader a short gist first.
    rest on at least two checked passages, among them each thread's chain
    (whose child, found by whom, raised as whom, who it appears to be now).
    One that says more than its checked facts is restated once from them and
-   checked again.
+   checked again. Where one of the subject's names begins, a scene elsewhere
+   that shares its rare words (a place, a thing, what is done) and never names
+   the subject may carry the same person or thing on (the same child, box,
+   letter or place, one scene picking up where the other leaves off): one
+   small call, made alongside the plan, asks whether it does and, if so, what
+   that makes the subject to the people of that scene. This one verdict runs on
+   the writer model; on Gemini it tries a Flash model first (gemini-3.6-flash,
+   then 3.7), whose free tier allows 20 requests a day each, and falls back to
+   the usual Lite cascade when Flash refuses or does not answer in time: at
+   most one Flash request per question.
+   A yes is checked like any other reading, but on its own: its own claims and
+   check over the passages of its two scenes (a long scene is cut to the
+   passages sharing the other scene's rare words), so the other readings' facts
+   cannot crowd it out. For who someone really is, or everything about them,
+   it opens the short answer. No match, no call.
    Only a judgement or a comparison the story leaves open gets a position and
    the case against it; a question asking the reader to judge someone is open
    unless the story itself gives the verdict as plain fact.

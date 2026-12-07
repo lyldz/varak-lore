@@ -88,6 +88,12 @@ export const PROCESSING = {
   askCount: (done: number, total: number) => `${done.toLocaleString("tr-TR")}/${total.toLocaleString("tr-TR")}`,
 };
 
+// Bir kitap başlığı aynı zamanda hikâyedeki bir isimse: diğer yorum, tek tık uzakta.
+export const ALTERNATE = {
+  noteLabel: "Bu sorunun diğer yorumu",
+  separator: " \u00b7 ",
+};
+
 export const POSITION = {
   label: "Okuma ilerlemesi",
   heading: (world: string) => `İlerlemen \u00b7 ${world}`,

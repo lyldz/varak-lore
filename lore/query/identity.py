@@ -19,9 +19,12 @@ None, whole books, or a reading position's VisibleBooks), it gives:
 - `same_event`: where each of the subject's names begins (`name_origins`), the
   scenes elsewhere in the story that tell the same event: they share its rare
   words (the place, the thing, what is done), never naming the subject. One
-  scene may give a birth, another who the child's parents were. Not yet used by
-  the story map's answers: it is the ground for a step that states such a link
-  as an inference.
+  scene may give a birth, another who the child's parents were.
+  `shared_event_prompt` asks a model whether each such pair follows one person or
+  thing (the same child, box, letter or place) from one scene into the other
+  and, if so, what that makes the subject to the people of the other scene
+  (`SharedEvents`); `parse_shared` keeps the yes answers that name the subject
+  as the reader knows them. The story map checks each as a reading.
 - Threads and chains: a thread is one thing bound up with the subject's story
   (a child, a secret, a wrong done, a lost thing, a former name, a victim) with
   every beat about it; its chain follows it to what it became ("whose child,
@@ -449,6 +452,121 @@ def same_event(conn: sqlite3.Connection, origins: Sequence[str], books,
         seen.add(other)
         pairs.append((own, other))
     return pairs[:EVENT_SCENES]
+
+
+# The shared-event question: for each pair, scene A (where one of the subject's
+# names begins) and scene B (a scene elsewhere matched by same_event), each cut
+# to SCENE_CHARS around its middle; at most SHARED_PAIRS pairs, the closest first.
+SCENE_CHARS = 6_000
+SHARED_PAIRS = 3
+
+
+class SharedEvent(BaseModel):
+    pair: int = 0
+    why: str = ""
+    continues: str = "unsure"  # "yes", "no" or "unsure"
+    conclusion: str = ""
+
+
+class SharedEvents(BaseModel):
+    """A model's verdict on each pair of scenes (shared_event_prompt)."""
+    scenes: list[SharedEvent] = []
+
+
+SHARED_EVENT_PROMPT = """You are reading pairs of scenes from a story, from the part a reader has
+read, to see whether the two scenes of a pair follow one person or thing from one
+scene into the other. Use nothing from outside these passages.
+
+Person: {subject}{names}
+
+{pairs}
+In each pair, scene A is where the person first appears by a name given above,
+and scene B is a scene elsewhere in the story that shares rare words with it
+(a place, a thing, what is done). The two may be told by different people, at
+different times, from different sides. For each pair:
+- "why": one or two sentences comparing the two scenes first: who or what each
+  scene is about (a person, a child, a thing kept, hidden, sent or found, a
+  place) and what happens to it there.
+- "continues": "yes" when both scenes concern the same person or thing (the same
+  child, the same box, letter, place or object) and one scene
+  picks up where the other leaves off: what is left, hidden or lost in one is
+  found, told of or answered in the other. The passages must show it is the same one: the same
+  name, or the same place, the same act and the same thing, so that it can be
+  no other. "no" when the scenes concern different people or things, or only
+  ones alike in kind or role, or the shared words are a coincidence; "no" too
+  when scene B only goes on with what the person is plainly doing as the reader
+  knows them, so that putting the scenes together tells nothing new; "unsure"
+  when the passages cannot tell.
+- "conclusion": for "yes" only, one sentence saying what that makes the person
+  to the people of scene B (whose child, whose victim, who found them, what
+  they did to them), worded as an inference ("appears to be", "the story
+  strongly suggests"), naming the person by a name given above and the others
+  as scene B's passages name them. Say only what the two scenes together show,
+  and never "scene A", "scene B" or "pair": the reader sees no scenes.
+  "" for "no" or "unsure".
+
+Return JSON with "scenes": one item per pair, with "pair" (its number), "why",
+"continues" and "conclusion"."""
+
+
+def _cut(ids: Sequence[str], texts: Mapping[str, str], limit: int = SCENE_CHARS,
+         against: Sequence[str] = ()) -> list[str]:
+    """The scene's passages within `limit` characters, in story order: first those
+    sharing the most of the other scene's (`against`) rarer words, the words the
+    two scenes were matched on (in few of the pair's passages), then those
+    nearest the scene's middle."""
+    words = {c: set(_WORD.findall(texts.get(c, "").casefold())) for c in (*ids, *against)}
+    theirs: set[str] = set().union(*(words[c] for c in against)) if against else set()
+    seen = Counter(w for c in (*ids, *against) for w in words[c])
+    rare = max(1, (len(ids) + len(against)) // 3)
+    shared = {w for w in theirs if seen[w] <= rare}
+    middle = len(ids) // 2
+    order = sorted(range(len(ids)),
+                   key=lambda i: (-len(words[ids[i]] & shared), abs(i - middle)))
+    kept, used = set(), 0
+    for i in order:
+        size = len(texts.get(ids[i], ""))
+        if kept and used + size > limit:
+            continue
+        kept.add(i)
+        used += size
+    return [ids[i] for i in sorted(kept)]
+
+
+def shared_event_prompt(conn: sqlite3.Connection, subject: str, names: Sequence[NameLink],
+                        pairs: Sequence[tuple[Sequence[str], Sequence[str]]],
+                        ) -> tuple[str, list[tuple[list[str], list[str]]]]:
+    """The shared-event question for `pairs` (same_event's, at most SHARED_PAIRS),
+    and the passages shown of each pair: (scene A's, scene B's)."""
+    pairs = list(pairs)[:SHARED_PAIRS]
+    texts = _texts(conn, [c for own, other in pairs for c in (*own, *other)])
+    shown, blocks = [], []
+    for n, (own, other) in enumerate(pairs, start=1):
+        a, b = _cut(list(own), texts, against=other), _cut(list(other), texts, against=own)
+        shown.append((a, b))
+        blocks.append(f"Pair {n}\nScene A:\n" + "\n\n".join(texts[c] for c in a if c in texts)
+                      + "\n\nScene B:\n" + "\n\n".join(texts[c] for c in b if c in texts)
+                      + "\n")
+    prompt = SHARED_EVENT_PROMPT.format(subject=subject, names=names_note(
+        [NameLink(subject, ()), *[n for n in names if n.name.casefold() != subject.casefold()]]),
+        pairs="\n".join(blocks))
+    return prompt, shown
+
+
+def parse_shared(reply: SharedEvents | None, count: int, names: Sequence[str],
+                 clean: Callable[[str], str] = lambda s: " ".join(str(s).split()),
+                 ) -> dict[int, str]:
+    """The pairs (0-based) the reply says follow one person or thing, each with
+    its conclusion; one that does not name the subject by a name the reader
+    knows (`names`) is left out: the reader could not follow it."""
+    said = [_said(n) for n in names if n and n.strip()]
+    out: dict[int, str] = {}
+    for item in getattr(reply, "scenes", None) or []:
+        text = clean(item.conclusion)
+        if (str(item.continues).strip().casefold() == "yes" and 1 <= item.pair <= count and text
+                and any(p.search(text) for p in said)):
+            out.setdefault(item.pair - 1, text)
+    return out
 
 
 # --- threads and chains -----------------------------------------------------------------------
