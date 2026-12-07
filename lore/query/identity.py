@@ -503,6 +503,7 @@ different times, from different sides. For each pair:
   strongly suggests"), naming the person by a name given above and the others
   as scene B's passages name them. Say only what the two scenes together show,
   and never "scene A", "scene B" or "pair": the reader sees no scenes.
+  Write 'conclusion' in the same language as the passages (if the passages are in Turkish, write natural Turkish such as 'anlaşılan' or 'hikâye şunu düşündürüyor').
   "" for "no" or "unsure".
 
 Return JSON with "scenes": one item per pair, with "pair" (its number), "why",
@@ -535,6 +536,7 @@ def _cut(ids: Sequence[str], texts: Mapping[str, str], limit: int = SCENE_CHARS,
 
 def shared_event_prompt(conn: sqlite3.Connection, subject: str, names: Sequence[NameLink],
                         pairs: Sequence[tuple[Sequence[str], Sequence[str]]],
+                        question: str = "",
                         ) -> tuple[str, list[tuple[list[str], list[str]]]]:
     """The shared-event question for `pairs` (same_event's, at most SHARED_PAIRS),
     and the passages shown of each pair: (scene A's, scene B's)."""
@@ -550,6 +552,8 @@ def shared_event_prompt(conn: sqlite3.Connection, subject: str, names: Sequence[
     prompt = SHARED_EVENT_PROMPT.format(subject=subject, names=names_note(
         [NameLink(subject, ()), *[n for n in names if n.name.casefold() != subject.casefold()]]),
         pairs="\n".join(blocks))
+    if question.strip():
+        prompt += f"\nLanguage: write 'conclusion' in the same language as the reader's question ({question!r})."
     return prompt, shown
 
 

@@ -1107,7 +1107,7 @@ each says something the facts do not support (a detail, a name or a link they do
 not give). Restate each one so that it draws the same connection but says only
 what the facts support, still worded as a reading ("appears to", "the story
 strongly suggests"). Keep a link the facts support; leave out what they do not,
-and never say what the facts do not say or give.
+and never say what the facts do not say or give. Keep the same language as the original reading.
 Return JSON with "readings": the restated readings, one per reading, in order.
 
 Facts:
@@ -1219,7 +1219,7 @@ async def checked_apart(question: str, items: Sequence[Inference], alone: Collec
     return out
 
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'“‘])")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ\"'“‘])")
 
 
 def without_source_talk(text: str) -> str:
@@ -1600,7 +1600,9 @@ WEIGH_TITLE = "Diğer bakış açısının en güçlü gerekçesi"
 # short answer a checked shared event may open.
 ABOUT_SOMEONE = re.compile(
     r"\breally\b|\btrue (?:identity|name|self)\b|\breal (?:identity|name)\b|\beverything\b"
-    r"|\ball (?:about|we know|you know)\b|\btell me about\b", re.I)
+    r"|\ball (?:about|we know|you know)\b|\btell me about\b"
+    r"|\bgerçekten\b|\bgerçek\s+(?:kimli\w*|ad\w*|ismi\w*)\b|\bher\s+şey\w*\b"
+    r"|\bhakkında\s+(?:anlat\w*|bildi\w*|tüm|her)\b", re.I)
 
 
 def _reader_text(text: str) -> str:
@@ -1609,7 +1611,8 @@ def _reader_text(text: str) -> str:
     return "" if internal(text) or MACHINE_WORDS.search(text) else text
 
 
-def _shared_task(conn: sqlite3.Connection, story: StoryMap, who, books, subject: str, models):
+def _shared_task(conn: sqlite3.Connection, story: StoryMap, who, books, subject: str, models,
+                 question: str = ""):
     """The shared-event inferences (_shared_events) as a task run alongside the
     selection, or None when no scene elsewhere matches (no call is made)."""
     try:
@@ -1620,11 +1623,12 @@ def _shared_task(conn: sqlite3.Connection, story: StoryMap, who, books, subject:
         return None
     if not pairs or getattr(models, "check", None) is None:
         return None
-    return asyncio.ensure_future(_shared_events(conn, story, who, subject, pairs, models))
+    return asyncio.ensure_future(
+        _shared_events(conn, story, who, subject, pairs, models, question=question))
 
 
 async def _shared_events(conn: sqlite3.Connection, story: StoryMap, who, subject: str,
-                         pairs, models) -> list[Inference]:
+                         pairs, models, *, question: str = "") -> list[Inference]:
     """One call asks whether each pair of scenes (identity.same_event: where one of
     the subject's names begins, and a scene elsewhere) follows one person or thing
     from one scene into the other, and if so what that makes the subject to the
@@ -1632,7 +1636,8 @@ async def _shared_events(conn: sqlite3.Connection, story: StoryMap, who, subject
     Inference over the beats of both scenes, checked later like any reading (at
     least two passages, restated once); a no or an unsure is dropped. A pair
     whose two scenes do not both hold a beat of the map cannot be checked."""
-    prompt, shown = identity_module.shared_event_prompt(conn, subject, who.names, pairs)
+    prompt, shown = identity_module.shared_event_prompt(
+        conn, subject, who.names, pairs, question=question)
     try:
         ask = getattr(models, "verdict", None) or models.synthesize
         reply = await ask(prompt, identity_module.SharedEvents)
@@ -1716,7 +1721,7 @@ async def answer_storymap(conn, kuzu, lance, question: str, models, *, scope: Sc
             # Scenes elsewhere that may tell the event where one of the subject's
             # names begins: asked about alongside the selection, one small call.
             shared_task = _shared_task(conn, story, who, scope.books,
-                                       (asked or subject_names)[0], models)
+                                       (asked or subject_names)[0], models, question=question)
             # The name the question uses (else the map's first), then the others
             # the reader knows.
             first = (asked or subject_names)[0]

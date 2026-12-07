@@ -727,7 +727,10 @@ async def _storymap(conn, kuzu, lance, question, models, vector, scopes, nearest
 
 # The words a stretch of the story goes by: "summarise the book so far" asks
 # about the stretch, not about a node a graph may have called "Book".
-STRETCH_WORDS = "story plot book books series volume part chapter chapters"
+STRETCH_WORDS = (
+    "story plot book books series volume part chapter chapters "
+    "hikaye hikâye olay örgüsü kitap kitaplar seri cilt kısım bölüm bölümler özet"
+)
 
 
 def about_a_subject(question: str, recap, names, titles: dict[str, str]) -> bool:
@@ -752,12 +755,22 @@ def about_a_subject(question: str, recap, names, titles: dict[str, str]) -> bool
 BOOK, NAMESAKE = "book", "namesake"
 _STORY_FORM = re.compile(
     r"\b(?:catch(?:ing)? (?:me |us )?up|recap\w*|summar(?:is|iz|y)\w*|remind me"
-    r"|(?:story|plot) of|what (?:has |had )?happen(?:s|ed) in)\b", re.I)
+    r"|(?:story|plot) of|what (?:has |had )?happen(?:s|ed) in"
+    r"|özet(?:le\w*|ini\b|i\b|ler\w*)?|hatırlat\w*"
+    r"|kitapta\s+(?:ne|neler)\s+ol(?:du|uyor|muş)"
+    r"|şu\s+ana\s+kadar\s+(?:ne|neler)\s+ol(?:du|muş)"
+    r"|nerede\s+kal(?:dım|mıştım|dık))\b", re.I)
 _SUBJECT_FORM = re.compile(
     r"\b(?:who(?:'s|\u2019s|\s+(?:is|was|are|were)\b)|tell me (?:everything |all |more )?about"
     r"|everything about|what (?:has |had )?happen(?:s|ed) to|what do (?:we|you|i) know about"
-    r"|describe)", re.I)
-_SPAN_FORM = re.compile(r"\b(?:so far|since)\b", re.I)
+    r"|describe"
+    r"|kim(?:dir|di|miş|ler|lerdir)?"
+    r"|hakkında\s+(?:her\s+şey\w*|tüm\s+bildi\w*|bilgi|anlat\w*|ne\s+bili\w*)"
+    r"|başına\s+(?:ne|neler)\s+gel(?:di|miş)"
+    r"|kim\s+(?:olduğu|olduğunu)"
+    r"|nasıl\s+biri(?:dir|si)?)\b", re.I)
+_SPAN_FORM = re.compile(
+    r"\b(?:so far|since|şu\s+ana\s+kadar|buraya\s+kadar|şimdiye\s+kadar)\b", re.I)
 
 
 def title_reading(question: str) -> str | None:
@@ -827,10 +840,10 @@ def _alternate(conn, kuzu, question: str, scopes: list[Scope], answer: Answer) -
         if found is None:
             continue
         if found.reading == NAMESAKE and answer.template != "recap":
-            return Alternate(f"Answered about {found.name} \u00b7 Recap the book instead",
-                             f"Catch me up on {found.title}")
-        return Alternate(f"Answered about the book \u00b7 Ask about {found.name} instead",
-                         f"Tell me everything about {found.name}")
+            return Alternate(f"{found.name} hakkında yanıtlandı \u00b7 Bunun yerine kitabı özetle",
+                             f"{found.title} kitabını özetle")
+        return Alternate(f"Kitap hakkında yanıtlandı \u00b7 Bunun yerine {found.name} hakkında sor",
+                         f"{found.name} hakkında her şeyi anlat")
     return None
 
 
