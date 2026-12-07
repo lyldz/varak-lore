@@ -571,3 +571,8 @@ def test_with_no_model_answers_already_cached_are_still_stored(env) -> None:
     assert run_book(conn, config, BOOK, [again]).state == jobs.DONE
     assert again.note == NO_MODEL
     assert count(conn, BOOK) == 2  # chapter 1, from its cache; chapter 2 skipped
+
+
+def test_prompt_matches_book_language() -> None:
+    assert "Türkçe" in build.BEATS_PROMPT
+    assert 'Keep JSON keys and "kind" values in English' in build.BEATS_PROMPT

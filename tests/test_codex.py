@@ -978,3 +978,8 @@ def test_a_stub_saved_again_after_its_entry_moved_does_not_collide(tmp_path) -> 
     store.save_entry(conn, _entry("e1", 1, "Kelsier"))   # must not raise
     assert store.with_entries(conn, ["e1", "e2"]) == ["e1", "e2"]
     k.close()
+
+
+def test_prompt_matches_passage_language() -> None:
+    assert "Türkçe" in build.CODEX_PROMPT
+    assert 'Keep JSON keys and "aspect" values in English' in build.CODEX_PROMPT
