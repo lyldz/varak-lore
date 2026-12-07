@@ -33,6 +33,7 @@ FINISHED, READING = "finished", "reading"
 FINISHED_AT = 0.99
 
 _XPOINTER = re.compile(r"^/body/DocFragment(?:\[(\d+)\])?(?:[/.]|$)")
+_EPUBCFI = re.compile(r"^epubcfi\(/6(?:\[[^\]]*\])?/(\d+)(?:\[[^\]]*\])?(?:!|/|,|\))")
 
 
 @dataclass(frozen=True)
@@ -43,12 +44,17 @@ class Target:
 
 
 def spine_index(progress: str | None) -> int | None:
-    """The 1-based spine item an EPUB xpointer is in; None when it is not one."""
-    m = _XPOINTER.match((progress or "").strip())
-    if not m:
-        return None
-    n = int(m.group(1)) if m.group(1) else 1
-    return n if n >= 1 else None
+    """The 1-based spine item an EPUB xpointer or EPUB CFI is in; None otherwise."""
+    text = (progress or "").strip()
+    m = _XPOINTER.match(text)
+    if m:
+        n = int(m.group(1)) if m.group(1) else 1
+        return n if n >= 1 else None
+    cfi = _EPUBCFI.match(text)
+    if cfi:
+        step = int(cfi.group(1))
+        return step // 2 if step >= 2 and step % 2 == 0 else None
+    return None
 
 
 def page_number(progress) -> int | None:

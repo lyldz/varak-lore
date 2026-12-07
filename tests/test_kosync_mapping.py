@@ -20,6 +20,17 @@ def test_xpointers():
     assert spine_index("/body/DocFragment[0].0") is None
 
 
+def test_epubcfi_spine_index():
+    assert spine_index("epubcfi(/6/78!/4/2[x12-27.html]/2,/4[toc_marker-28]/1:0,/20/2/1:246)") == 39
+    assert spine_index("epubcfi(/6/14!/4,/2/1:0,/16/1:160)") == 7
+    assert spine_index("epubcfi(/6/2[item1]!/4/2/1:0)") == 1
+    assert spine_index("epubcfi(/6[spine]/10[ch5]!/4)") == 5
+    assert spine_index("epubcfi(/6/2)") == 1
+    assert spine_index("epubcfi(/6/0!/4)") is None
+    assert spine_index("epubcfi(/6/7!/4)") is None
+    assert spine_index("epubcfi(/4/2!/4)") is None
+
+
 def test_pages():
     assert page_number("57") == 57 and page_number(12) == 12
     assert page_number("0") is None and page_number("/body/x") is None and page_number(None) is None
@@ -51,6 +62,8 @@ def test_target_rules():
     sizes = [(1, 10), (2, 10), (3, 10), (4, 10)]
     common = dict(anchors=[(1, 1), (2, 2), (3, 3), (4, 4)], sizes=sizes, last_story=3)
     assert target(progress="/body/DocFragment[2].0", percentage=0.3, anchor_kind="spine",
+                  **common) == Target(READING, 2, "spine")
+    assert target(progress="epubcfi(/6/4!/4/2/1:0)", percentage=0.3, anchor_kind="spine",
                   **common) == Target(READING, 2, "spine")
     assert target(progress="/body/DocFragment[3].0", percentage=0.995, anchor_kind="spine",
                   **common).state == FINISHED

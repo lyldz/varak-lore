@@ -341,6 +341,11 @@ def test_search_fuzzy_tolerates_a_misspelling(client) -> None:
     assert _ids(client, "xqzjw") == []
 
 
+def test_search_strips_soft_hyphens(client) -> None:
+    assert _ids(client, "Wi\u00adck Or\u00adrin") == ["a_wick"]
+    assert _ids(client, "Z\u00aded")[:1] == ["a_zed"]
+
+
 def test_search_limit_and_blank_query(client) -> None:
     assert len(_ids(client, "zed", limit=1)) == 1
     assert _get(client, "/api/search", q="  ", world=ALPHA) == {"results": []}

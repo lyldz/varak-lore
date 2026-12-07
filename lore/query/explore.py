@@ -542,8 +542,8 @@ def _match_tier(q: str, name: str, aliases: list[str]) -> tuple[float, str | Non
     0 exact name, 1 name prefix, 2 exact alias, 3 alias prefix, 4 a word of the
     name or an alias starts with it, 5 it appears inside, 6+ a close
     misspelling (the closer, the lower)."""
-    n = name.casefold()
-    alias_cf = [(al.casefold(), al) for al in aliases if al]
+    n = name.replace("\u00ad", "").casefold()
+    alias_cf = [(al.replace("\u00ad", "").casefold(), al) for al in aliases if al]
     if n == q:
         return 0, None
     if n.startswith(q):
@@ -576,7 +576,7 @@ def _match_tier(q: str, name: str, aliases: list[str]) -> tuple[float, str | Non
 @_guarded
 def search(config: LoreConfig, q: str, world: int | str | None = None,
            limit: int = SEARCH_LIMIT_DEFAULT, spoilers: bool = False) -> dict:
-    needle = " ".join((q or "").split()).casefold()
+    needle = " ".join((q or "").replace("\u00ad", "").split()).casefold()
     limit = max(1, min(int(limit), SEARCH_LIMIT_MAX))
     if not needle:
         return {"results": []}
