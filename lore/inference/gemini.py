@@ -151,7 +151,7 @@ TRANSPORT_BACKOFF: tuple[float, ...] = (5.0, 15.0, 30.0, 60.0)
 _SERVER_ERRORS = (500, 502, 504)
 # How long a patient client waits, in all, for per-minute limits to clear
 # within one request before it gives up and processing pauses briefly.
-PROCESSING_PATIENCE = 600.0
+PROCESSING_PATIENCE = 150.0
 # A 429 that names no quota is read as per-minute while the ledger shows the
 # model under this share of its daily allowance (the reader's 429 came
 # after ~140 of 500).
