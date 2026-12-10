@@ -82,7 +82,7 @@ Book processing is patient where waiting helps. A 429 that Gemini marks as
 its per-minute limit (the error's QuotaFailure `quotaId`, or, when it does
 not say, LORE's own ledger showing the model well under its daily allowance)
 cools that model for the `retryDelay` and the request waits for the first
-model to come back, up to ten minutes. A connection failure, timeout or
+model to come back, up to 150 seconds. A connection failure, timeout or
 500/502/504 is retried on the same model five times over about two minutes;
 Claude and OpenAI rate limits and outages get the same treatment. What is
 left pauses the book rather than failing it: until the daily reset for a
