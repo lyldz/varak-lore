@@ -13,6 +13,8 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund --fetch-retries=5
 COPY web/ ./
+# The version shown in the top bar is read from here (web/vite.config.ts).
+COPY pyproject.toml ../
 # The build number shown in the top bar (deploy/update.sh passes it; this stage has no .git).
 ARG LORE_BUILD=
 ENV LORE_BUILD=$LORE_BUILD

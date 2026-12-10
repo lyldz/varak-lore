@@ -61,19 +61,19 @@ afterEach(() => { document.head.innerHTML = ""; });
 
 test("multi-user mode asks who is signed in once, which re-issues a lost CSRF cookie; local mode does not", async () => {
   const { unmount } = render(<App />);
-  await screen.findByPlaceholderText("Ask about your books…");
+  await screen.findByPlaceholderText("Kitapların hakkında soru sor…");
   expect(me).not.toHaveBeenCalled();
   unmount();
   document.head.innerHTML = '<meta name="lore-multi" content="1">';
   render(<App />);
-  await screen.findByPlaceholderText("Ask about your books…");
+  await screen.findByPlaceholderText("Kitapların hakkında soru sor…");
   expect(me).toHaveBeenCalledTimes(1);
 });
 
 test("renders the top bar, the ask box and the graph pane", async () => {
   render(<App />);
   expect(screen.getByText("LORE")).toBeInTheDocument();
-  expect(await screen.findByPlaceholderText("Ask about your books…")).toBeInTheDocument();
+  expect(await screen.findByPlaceholderText("Kitapların hakkında soru sor…")).toBeInTheDocument();
   expect(screen.getByTestId("graph")).toBeInTheDocument();
 });
 
@@ -81,35 +81,35 @@ test("an interrupted stream refreshes the quota", async () => {
   render(<App />);
   await waitFor(() => expect(quota).toHaveBeenCalled());
   const before = quota.mock.calls.length;
-  await userEvent.type(await screen.findByPlaceholderText("Ask about your books…"), "who?{Enter}");
-  expect(await screen.findByText(/connection dropped/)).toBeInTheDocument();
+  await userEvent.type(await screen.findByPlaceholderText("Kitapların hakkında soru sor…"), "who?{Enter}");
+  expect(await screen.findByText(/bağlantı koptu/)).toBeInTheDocument();
   await waitFor(() => expect(quota.mock.calls.length).toBeGreaterThanOrEqual(before + 2));
 });
 
 test("the overview is fetched once and offers example questions in the empty chat", async () => {
   overview.mockClear();
   render(<App />);
-  expect(await screen.findByRole("button", { name: "Tell me about Holmes" })).toBeInTheDocument();
-  expect(screen.getByText("Library overview · your most-connected characters, places and groups")).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Holmes hakkında bilgi ver" })).toBeInTheDocument();
+  expect(screen.getByText("Kütüphane özeti · en çok bağlantılı karakterler, mekânlar ve gruplar")).toBeInTheDocument();
   expect(overview).toHaveBeenCalledTimes(1);
 });
 
 test("the world selector is remembered, refetches the graph and the books, and asks go to that world", async () => {
   overview.mockClear(); library.mockClear();
   const { unmount } = render(<App />);
-  const select = await screen.findByRole("combobox", { name: "World" });
+  const select = await screen.findByRole("combobox", { name: "Dünya" });
   await waitFor(() => expect(overview).toHaveBeenCalledWith("all"));
   await userEvent.selectOptions(select, "Beta Realm");
   await waitFor(() => expect(overview).toHaveBeenLastCalledWith("2"));
   expect(library).toHaveBeenLastCalledWith("2");
   expect(localStorage.getItem("lore-world-v1")).toBe("2");
-  await userEvent.type(await screen.findByPlaceholderText("Ask about your books…"), "who?{Enter}");
+  await userEvent.type(await screen.findByPlaceholderText("Kitapların hakkında soru sor…"), "who?{Enter}");
   await waitFor(() => expect(asked).toEqual(["2"]));
   unmount();
   // A new visit starts in the remembered world, without first fetching the others.
   overview.mockClear();
   render(<App />);
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("2");
+  expect(await screen.findByRole("combobox", { name: "Dünya" })).toHaveValue("2");
   await waitFor(() => expect(overview).toHaveBeenCalled());
   expect(overview.mock.calls.map((c) => c[0])).toEqual(["2"]);
 });
@@ -118,7 +118,7 @@ test("a remembered world that no longer exists falls back to all worlds", async 
   localStorage.setItem("lore-world-v1", "9");
   overview.mockClear();
   render(<App />);
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("all"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Dünya" })).toHaveValue("all"));
   await waitFor(() => expect(overview).toHaveBeenLastCalledWith("all"));
 });
 
@@ -130,10 +130,10 @@ test("replaying a question asked in another world switches the selector to it", 
       sub_questions: [], claims: [], passages: [], edges: [], seeds: [] } }] };
   localStorage.setItem("lore-history-v1", JSON.stringify([item]));
   render(<App />);
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("1");
-  await userEvent.click(screen.getByRole("button", { name: "History" })); // the mocked narrow screen keeps history in a drawer
+  expect(await screen.findByRole("combobox", { name: "Dünya" })).toHaveValue("1");
+  await userEvent.click(screen.getByRole("button", { name: "Geçmiş" })); // the mocked narrow screen keeps history in a drawer
   await userEvent.click(screen.getByRole("button", { name: "Who is Yan?" }));
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("2"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Dünya" })).toHaveValue("2"));
   expect(localStorage.getItem("lore-world-v1")).toBe("2");
   await waitFor(() => expect(overview).toHaveBeenLastCalledWith("2"));
 });
@@ -148,8 +148,8 @@ test("a signed-in user without a key sees the onboarding screen, and saving one 
   keyStatus.mockResolvedValueOnce(noKey);
   render(<App />);
   expect(await screen.findByRole("heading", { name: PROVIDERS.connectTitle })).toBeInTheDocument();
-  expect(screen.queryByPlaceholderText("Ask about your books…")).toBeNull();
-  expect(screen.getByText(/about 1,000 requests a day/)).toBeInTheDocument();
+  expect(screen.queryByPlaceholderText("Kitapların hakkında soru sor…")).toBeNull();
+  expect(screen.getByText(/günde yaklaşık 1\.000 istek/)).toBeInTheDocument();
   expect(screen.getByText(ONBOARD.footer)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.continue })); // Gemini is chosen to start with
   expect(screen.getByRole("link", { name: new RegExp(ONBOARD.getKeyAt.gemini) })).toHaveAttribute("href", "https://aistudio.google.com/app/apikey");
@@ -157,13 +157,13 @@ test("a signed-in user without a key sees the onboarding screen, and saving one 
   await userEvent.click(screen.getByRole("button", { name: ONBOARD.check }));
   expect(keySave).toHaveBeenCalledWith("AIzaFAKEfakeFAKEfakeFAKEfakeFAKEfake123", "gemini");
   await userEvent.click(await screen.findByRole("button", { name: PROVIDERS.startReading }));
-  expect(await screen.findByPlaceholderText("Ask about your books…")).toBeInTheDocument();
+  expect(await screen.findByPlaceholderText("Kitapların hakkında soru sor…")).toBeInTheDocument();
 });
 
 test("a user with a key goes straight to the app", async () => {
   multi();
   render(<App />);
-  expect(await screen.findByPlaceholderText("Ask about your books…")).toBeInTheDocument();
+  expect(await screen.findByPlaceholderText("Kitapların hakkında soru sor…")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: PROVIDERS.connectTitle })).toBeNull();
   expect(keyStatus).toHaveBeenCalledTimes(1);
 });
@@ -181,24 +181,24 @@ test.each([["key_required", PROVIDERS.connectTitle], ["key_invalid", PROVIDERS.r
     multi();
     askError = code;
     render(<App />);
-    await userEvent.type(await screen.findByPlaceholderText("Ask about your books…"), "who?{Enter}");
+    await userEvent.type(await screen.findByPlaceholderText("Kitapların hakkında soru sor…"), "who?{Enter}");
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
   });
 
 test("local mode never asks about a key", async () => {
   render(<App />);
-  await screen.findByPlaceholderText("Ask about your books…");
+  await screen.findByPlaceholderText("Kitapların hakkında soru sor…");
   expect(keyStatus).not.toHaveBeenCalled();
 });
 
 test.each(["key_required", "key_invalid"])("local mode: an ask answered %s never opens a key screen", async (code) => {
   askError = code;
   render(<App />);
-  await userEvent.type(await screen.findByPlaceholderText("Ask about your books…"), "who?{Enter}");
+  await userEvent.type(await screen.findByPlaceholderText("Kitapların hakkında soru sor…"), "who?{Enter}");
   await new Promise((r) => setTimeout(r, 50));
   expect(screen.queryByRole("heading", { name: PROVIDERS.connectTitle })).toBeNull();
   expect(screen.queryByRole("heading", { name: PROVIDERS.replaceTitle })).toBeNull();
-  expect(screen.getByTitle("Show history")).toBeInTheDocument();  // still the reading app
+  expect(screen.getByTitle("Geçmişi göster")).toBeInTheDocument();  // still the reading app
 });
 
 test("changing the reading progress refetches the book list and the graph for that world, once", async () => {
@@ -213,16 +213,16 @@ test("changing the reading progress refetches the book list and the graph for th
   overview.mockClear(); library.mockClear();
   render(<App />);
   await waitFor(() => expect(overview).toHaveBeenCalledWith("1"));
-  expect(await screen.findByRole("button", { name: "Reading progress: Ch. 2 · Hollow Gate" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Okuma ilerlemesi: Böl. 2 · Hollow Gate" })).toBeInTheDocument();
   const before = { overview: overview.mock.calls.length, library: library.mock.calls.length };
-  fireEvent.click(screen.getByRole("button", { name: /Reading progress/ }));
-  fireEvent.change(await screen.findByRole("combobox", { name: /Chapter you have reached in Hollow Gate/ }), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: /Okuma ilerlemesi/ }));
+  fireEvent.change(await screen.findByRole("combobox", { name: /Hollow Gate kitabında geldiğin bölüm/ }), { target: { value: "5" } });
   await waitFor(() => expect(overview.mock.calls.length).toBe(before.overview + 1));
   expect(library.mock.calls.length).toBe(before.library + 1);
   expect(setPosition).toHaveBeenCalledTimes(1);
   expect(setPosition).toHaveBeenCalledWith("1", { change: { book_id: "b1", state: "reading", chapter: 5 } });
   expect(overview).toHaveBeenLastCalledWith("1");
-  expect(await screen.findByRole("button", { name: "Reading progress: Ch. 5 · Hollow Gate" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Okuma ilerlemesi: Böl. 5 · Hollow Gate" })).toBeInTheDocument();
 });
 
 test("browser-only chats are offered for import in a banner; Import posts them and the banner goes", async () => {
@@ -230,10 +230,10 @@ test("browser-only chats are offered for import in a banner; Import posts them a
   chatList.mockImplementation(() => Promise.resolve({ chats: [], next_offset: null }));
   try {
     render(<App />);
-    expect(await screen.findByText("Import your 1 saved chat from this browser")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(await screen.findByText("Bu tarayıcıdaki 1 kayıtlı sohbeti içe aktar")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "İçe aktar" }));
     await waitFor(() => expect(chatCreate).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText(/Import your 1 saved chat/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/1 kayıtlı sohbeti içe aktar/)).toBeNull());
   } finally {
     chatList.mockImplementation(() => Promise.resolve({ error: { code: "unreachable", message: "" } }));
   }

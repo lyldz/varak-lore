@@ -178,7 +178,7 @@
     "type": "parts"
    },
    {
-    "detail": "1 part",
+    "detail": "1 par\u00e7a",
     "name": "split",
     "part": null,
     "state": "done",
@@ -263,7 +263,7 @@
     "type": "seeds"
    },
    {
-    "detail": "7 found",
+    "detail": "7 bulundu",
     "name": "seeds",
     "part": 0,
     "state": "done",
@@ -350,7 +350,7 @@
     "type": "edges"
    },
    {
-    "detail": "neighbours \u00b7 5 relationships",
+    "detail": "neighbours \u00b7 5 ili\u015fki",
     "name": "search",
     "part": 0,
     "state": "done",
@@ -382,7 +382,7 @@
     "type": "evidence"
    },
    {
-    "detail": "6 passages",
+    "detail": "6 pasaj",
     "name": "rank",
     "part": null,
     "state": "done",
@@ -396,7 +396,7 @@
     "type": "step"
    },
    {
-    "detail": "0 claims",
+    "detail": "0 iddia",
     "name": "write",
     "part": null,
     "state": "done",
@@ -404,7 +404,7 @@
    }
   ],
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [
@@ -795,7 +795,7 @@
     "type": "parts"
    },
    {
-    "detail": "2 parts",
+    "detail": "2 par\u00e7a",
     "name": "split",
     "part": null,
     "state": "done",
@@ -862,7 +862,7 @@
     "type": "seeds"
    },
    {
-    "detail": "5 found",
+    "detail": "5 bulundu",
     "name": "seeds",
     "part": 0,
     "state": "done",
@@ -936,7 +936,7 @@
     "type": "edges"
    },
    {
-    "detail": "neighbours \u00b7 4 relationships",
+    "detail": "neighbours \u00b7 4 ili\u015fki",
     "name": "search",
     "part": 0,
     "state": "done",
@@ -1003,7 +1003,7 @@
     "type": "seeds"
    },
    {
-    "detail": "5 found",
+    "detail": "5 bulundu",
     "name": "seeds",
     "part": 1,
     "state": "done",
@@ -1064,7 +1064,7 @@
     "type": "edges"
    },
    {
-    "detail": "neighbours \u00b7 3 relationships",
+    "detail": "neighbours \u00b7 3 ili\u015fki",
     "name": "search",
     "part": 1,
     "state": "done",
@@ -1094,7 +1094,7 @@
     "type": "evidence"
    },
    {
-    "detail": "5 passages",
+    "detail": "5 pasaj",
     "name": "rank",
     "part": null,
     "state": "done",
@@ -1108,7 +1108,7 @@
     "type": "step"
    },
    {
-    "detail": "0 claims",
+    "detail": "0 iddia",
     "name": "write",
     "part": null,
     "state": "done",
@@ -1116,7 +1116,7 @@
    }
   ],
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [
@@ -1463,7 +1463,7 @@
     "type": "parts"
    },
    {
-    "detail": "1 part",
+    "detail": "1 par\u00e7a",
     "name": "split",
     "part": null,
     "state": "done",
@@ -1477,7 +1477,7 @@
     "type": "step"
    },
    {
-    "detail": "8 chapters \u00b7 3 beats",
+    "detail": "8 b\u00f6l\u00fcm \u00b7 3 olay",
     "name": "recap",
     "part": null,
     "state": "done",
@@ -1491,7 +1491,7 @@
       "entities": [],
       "group": "Hollow Gate",
       "group_title": "Hollow Gate",
-      "heading": "Chapters 1\u20133",
+      "heading": "B\u00f6l\u00fcm 1\u20133",
       "index": 0,
       "title": ""
      },
@@ -1499,7 +1499,7 @@
       "entities": [],
       "group": "Hollow Keep",
       "group_title": "Hollow Keep",
-      "heading": "Chapters 1\u20133",
+      "heading": "B\u00f6l\u00fcm 1\u20133",
       "index": 1,
       "title": ""
      },
@@ -1507,7 +1507,7 @@
       "entities": [],
       "group": "Wanderer Road",
       "group_title": "Wanderer Road",
-      "heading": "Chapters 1\u20132",
+      "heading": "B\u00f6l\u00fcm 1\u20132",
       "index": 2,
       "title": ""
      }
@@ -1516,9 +1516,9 @@
    },
    {
     "sub_questions": [
-     "Chapters 1\u20133",
-     "Chapters 1\u20133",
-     "Chapters 1\u20132"
+     "B\u00f6l\u00fcm 1\u20133",
+     "B\u00f6l\u00fcm 1\u20133",
+     "B\u00f6l\u00fcm 1\u20132"
     ],
     "type": "parts"
    },
@@ -1532,7 +1532,7 @@
    {
     "group": "Hollow Gate",
     "group_title": "Hollow Gate",
-    "heading": "Chapters 1\u20133",
+    "heading": "B\u00f6l\u00fcm 1\u20133",
     "index": 0,
     "kind": "section",
     "state": "start",
@@ -1612,7 +1612,7 @@
    {
     "group": "Hollow Keep",
     "group_title": "Hollow Keep",
-    "heading": "Chapters 1\u20133",
+    "heading": "B\u00f6l\u00fcm 1\u20133",
     "index": 1,
     "kind": "section",
     "state": "start",
@@ -1666,7 +1666,7 @@
    {
     "group": "Wanderer Road",
     "group_title": "Wanderer Road",
-    "heading": "Chapters 1\u20132",
+    "heading": "B\u00f6l\u00fcm 1\u20132",
     "index": 2,
     "kind": "section",
     "state": "start",
@@ -1678,7 +1678,7 @@
     "claims_range": null,
     "group": "Hollow Gate",
     "group_title": "Hollow Gate",
-    "heading": "Chapters 1\u20133",
+    "heading": "B\u00f6l\u00fcm 1\u20133",
     "index": 0,
     "kind": "section",
     "note": null,
@@ -1691,7 +1691,7 @@
     "type": "section"
    },
    {
-    "detail": "nothing found",
+    "detail": "bulunamad\u0131",
     "name": "section",
     "part": 0,
     "state": "done",
@@ -1702,7 +1702,7 @@
     "claims_range": null,
     "group": "Hollow Keep",
     "group_title": "Hollow Keep",
-    "heading": "Chapters 1\u20133",
+    "heading": "B\u00f6l\u00fcm 1\u20133",
     "index": 1,
     "kind": "section",
     "note": null,
@@ -1715,7 +1715,7 @@
     "type": "section"
    },
    {
-    "detail": "nothing found",
+    "detail": "bulunamad\u0131",
     "name": "section",
     "part": 1,
     "state": "done",
@@ -1726,7 +1726,7 @@
     "claims_range": null,
     "group": "Wanderer Road",
     "group_title": "Wanderer Road",
-    "heading": "Chapters 1\u20132",
+    "heading": "B\u00f6l\u00fcm 1\u20132",
     "index": 2,
     "kind": "section",
     "note": null,
@@ -1739,7 +1739,7 @@
     "type": "section"
    },
    {
-    "detail": "nothing found",
+    "detail": "bulunamad\u0131",
     "name": "section",
     "part": 2,
     "state": "done",
@@ -1806,7 +1806,7 @@
     "type": "seeds"
    },
    {
-    "detail": "5 found",
+    "detail": "5 bulundu",
     "name": "seeds",
     "part": 0,
     "state": "done",
@@ -1841,7 +1841,7 @@
     "type": "edges"
    },
    {
-    "detail": "neighbours \u00b7 1 relationships",
+    "detail": "neighbours \u00b7 1 ili\u015fki",
     "name": "search",
     "part": 0,
     "state": "done",
@@ -1868,7 +1868,7 @@
     "type": "evidence"
    },
    {
-    "detail": "5 passages",
+    "detail": "5 pasaj",
     "name": "rank",
     "part": null,
     "state": "done",
@@ -1882,7 +1882,7 @@
     "type": "step"
    },
    {
-    "detail": "0 claims",
+    "detail": "0 iddia",
     "name": "write",
     "part": null,
     "state": "done",
@@ -1890,7 +1890,7 @@
    }
   ],
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [
@@ -2194,7 +2194,7 @@
     "type": "parts"
    },
    {
-    "detail": "1 part",
+    "detail": "1 par\u00e7a",
     "name": "split",
     "part": null,
     "state": "done",
@@ -2261,7 +2261,7 @@
     "type": "seeds"
    },
    {
-    "detail": "5 found",
+    "detail": "5 bulundu",
     "name": "seeds",
     "part": 0,
     "state": "done",
@@ -2335,7 +2335,7 @@
     "type": "edges"
    },
    {
-    "detail": "neighbours \u00b7 4 relationships",
+    "detail": "neighbours \u00b7 4 ili\u015fki",
     "name": "search",
     "part": 0,
     "state": "done",
@@ -2365,7 +2365,7 @@
     "type": "evidence"
    },
    {
-    "detail": "5 passages",
+    "detail": "5 pasaj",
     "name": "rank",
     "part": null,
     "state": "done",
@@ -2379,7 +2379,7 @@
     "type": "step"
    },
    {
-    "detail": "0 claims",
+    "detail": "0 iddia",
     "name": "write",
     "part": null,
     "state": "done",
@@ -2387,7 +2387,7 @@
    }
   ],
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [

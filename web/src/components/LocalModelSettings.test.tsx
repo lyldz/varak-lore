@@ -73,7 +73,7 @@ test("Use this model saves it as the active provider; Stop using it goes back to
   expect(await screen.findByText(LOCAL_MODEL.saved)).toBeInTheDocument();
   expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ base_url: "http://localhost:8080/v1", model: "qwen", key: "sekret" });
   const active = screen.getByTestId("local-active");
-  expect(active).toHaveTextContent("Local model · qwen · at http://localhost:8080/v1");
+  expect(active).toHaveTextContent("Yerel model · qwen · adres: http://localhost:8080/v1");
   expect(active).toHaveTextContent(LOCAL_MODEL.source.saved);
   expect(screen.getByLabelText(LOCAL_MODEL.keyLabel)).toHaveValue("");  // the key is never shown back
   expect(screen.getByText(LOCAL_MODEL.keyKept, { exact: false })).toBeInTheDocument();

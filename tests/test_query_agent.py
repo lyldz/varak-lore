@@ -1324,7 +1324,7 @@ async def test_a_check_that_drops_a_claim_says_how_many(tmp_path: Path) -> None:
                                                   reason="no")])
 
     detail, answer = await _check_detail(tmp_path, check)
-    assert detail == "1 not supported"
+    assert detail == "1 desteklenmedi"
     assert answer.claims == ()
 
 
@@ -1333,7 +1333,7 @@ async def test_an_applied_supported_check_says_all_supported(tmp_path: Path) -> 
         return all_supported(prompt)
 
     detail, _ = await _check_detail(tmp_path, check)
-    assert detail == "all supported"
+    assert detail == "tümü desteklendi"
 async def test_keyword_search_adds_a_passage_vector_search_missed(
         tmp_path: Path, monkeypatch) -> None:
     from lore.query import agent
@@ -1450,7 +1450,7 @@ async def test_the_compose_step_sits_between_write_and_check(tmp_path: Path) -> 
     assert [(n, st) for n, st, _ in steps[-6:]] == [
         ("write", "start"), ("write", "done"), ("compose", "start"),
         ("check", "start"), ("check", "done"), ("compose", "done")]
-    assert steps[-1][2] == "1 sentence"
+    assert steps[-1][2] == "1 cümle"
     assert answer.answer_style == "prose"
 
 
@@ -1471,7 +1471,7 @@ async def test_a_failed_writer_closes_compose_as_a_fallback(tmp_path: Path, mode
     steps = _steps(events)
     assert answer.answer_style == "claims"
     assert steps.count(("compose", "start", None)) == 1
-    assert steps.count(("compose", "done", "fell back to facts")) == 1
+    assert steps.count(("compose", "done", "olgu listesine dönüldü")) == 1
     assert sum(1 for n, st, _ in steps if (n, st) == ("write", "done")) == 1
 
 
