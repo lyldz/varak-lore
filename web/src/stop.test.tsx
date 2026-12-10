@@ -114,7 +114,7 @@ test("asking again after a stop sends the question afresh, with no chat to follo
   await waitFor(() => expect(streams).toHaveLength(2));
   expect(streamAsk).toHaveBeenLastCalledWith(QUESTION, expect.anything(), "all", "auto", undefined);
   // The stopped answer is not kept as an earlier turn of the thread.
-  expect(screen.queryByRole("region", { name: "Earlier in this chat" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Bu sohbette daha önce" })).toBeNull();
 });
 
 describe("the ask box alone", () => {

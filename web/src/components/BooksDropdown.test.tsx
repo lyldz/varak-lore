@@ -9,8 +9,8 @@ const books: Book[] = Array.from({ length: 12 }, (_, i) => ({ id: `b${i}`, title
 test("filters a long library and toggles books", async () => {
   const onChange = vi.fn();
   render(<BooksDropdown books={books} hiddenBooks={new Set()} onChange={onChange} />);
-  expect(screen.getByRole("button", { name: /All books \(11\)/ })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: /All books/ }));
+  expect(screen.getByRole("button", { name: /Tüm kitaplar \(11\)/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: /Tüm kitaplar/ }));
   await userEvent.type(screen.getByRole("searchbox"), "Book 1");
   expect(screen.getAllByRole("checkbox")).toHaveLength(3);   // Book 1, 10, 11
   expect(screen.getByRole("checkbox", { name: /Book 11/ })).toBeDisabled();

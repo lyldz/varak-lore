@@ -8,12 +8,12 @@ beforeEach(() => { localStorage.clear(); applyTheme("system"); localStorage.clea
 
 test("the grid offers every theme: System, Light and Dark first, then the dark and the light themes", () => {
   render(<ThemeGrid />);
-  const grid = screen.getByRole("radiogroup", { name: "Theme" });
+  const grid = screen.getByRole("radiogroup", { name: "Tema" });
   const names = within(grid).getAllByRole("radio").map((e) => e.querySelector(".theme-name")!.textContent);
-  expect(names.slice(0, 3)).toEqual(["System", "Light", "Dark"]);
+  expect(names.slice(0, 3)).toEqual(["Sistem", "Light", "Dark"]);
   expect(within(grid).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(
-    ["System, light and dark", "Dark themes", "Light themes"]);
-  const light = within(within(grid).getByRole("group", { name: "Light themes" })).getAllByRole("radio")
+    ["Sistem, açık ve koyu", "Koyu temalar", "Açık temalar"]);
+  const light = within(within(grid).getByRole("group", { name: "Açık temalar" })).getAllByRole("radio")
     .map((e) => e.querySelector(".theme-name")!.textContent);
   expect(light).toEqual(["Catppuccin Latte", "Solarized Light", "Gruvbox Light", "Paper", "Rosé Pine Dawn"]);
   expect(names).toHaveLength(1 + THEMES.length);
@@ -43,7 +43,7 @@ test("keyboard: only the current card is in the tab order, arrows move and choos
   expect(screen.getByRole("radio", { name: /Dracula/ })).toHaveAttribute("tabindex", "-1");
   nord.focus();
   await userEvent.keyboard("{Home}");
-  expect(screen.getByRole("radio", { name: /^System/ })).toHaveFocus();
+  expect(screen.getByRole("radio", { name: /^Sistem/ })).toHaveFocus();
   expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
   await userEvent.keyboard("{ArrowRight}");
   expect(screen.getByRole("radio", { name: /^Light/ })).toHaveFocus();
@@ -59,6 +59,6 @@ test("keyboard: only the current card is in the tab order, arrows move and choos
 test("choosing System removes the attribute", async () => {
   applyTheme("monokai");
   render(<ThemeGrid />);
-  await userEvent.click(screen.getByRole("radio", { name: /^System/ }));
+  await userEvent.click(screen.getByRole("radio", { name: /^Sistem/ }));
   expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
 });

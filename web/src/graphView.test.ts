@@ -20,7 +20,7 @@ test("groups edges by pair, naming each relationship with its own count", () => 
   const hd = v.links.find((l) => l.source === "h" && l.target === "d")!;
   expect(hd.count).toBe(2);
   // One KILLS and one OPPOSES: not "kills ×2", which would count the OPPOSES under KILLS.
-  expect(hd.label).toBe("kills +1");
+  expect(hd.label).toBe("öldürüyor +1");
   expect(v.totalEdges).toBe(400);
   expect(v.shownEdges).toBe(3);
 });
@@ -109,10 +109,10 @@ test("a reciprocal pair merges into one undirected link with a combined label", 
   expect(hf).toHaveLength(1);
   expect(hf[0].both).toBe(true);
   expect(hf[0].count).toBe(3);
-  expect(hf[0].label).toBe("interacts with ×2 · ×1");
+  expect(hf[0].label).toBe("etkileşimde ×2 · ×1");
   expect(hf[0].chunkIds.sort()).toEqual(["c1", "c2", "c3"]);
   expect(hf[0].books.sort()).toEqual(["b1", "b2"]);
-  expect(v.links.find((l) => l.source === "h" && l.target === "l")!.label).toBe("loves / loved by");
+  expect(v.links.find((l) => l.source === "h" && l.target === "l")!.label).toBe("seviyor / loved by");
   expect(v.links).toHaveLength(2);
 });
 
@@ -135,7 +135,7 @@ test("expansion links in both directions merge too", () => {
   const v = deriveGraph(stateWith(base), { ...opts, expansions: [s] });
   const hz = v.links.filter((l) => [l.source, l.target].sort().join() === "h,z");
   expect(hz).toHaveLength(1);
-  expect(hz[0]).toMatchObject({ both: true, count: 3, label: "knows ×2 · ×1", state: "shown" });
+  expect(hz[0]).toMatchObject({ both: true, count: 3, label: "tanıyor ×2 · ×1", state: "shown" });
 });
 
 test("a kinds map gives search-edge endpoints their kind and books", () => {
@@ -180,7 +180,7 @@ test("an overview draws its nodes and links with their kinds and marks nothing e
   const again = deriveGraph(initialState(), { ...opts, overview, expansions: [{ truncated: false, depth: 1,
     nodes: [{ id: "w", name: "Watson", kind: "Character", books: ["b1"] }, { id: "h", name: "Holmes", kind: "Character", books: ["b1"] }],
     edges: [{ subject: "Watson", subject_id: "w", object: "Holmes", object_id: "h", count: 2, predicates: { KNOWS: 2 } }] }] });
-  expect(again.links.find((l) => l.id === "h<->w")).toMatchObject({ state: "shown", label: "knows ×2" });
+  expect(again.links.find((l) => l.id === "h<->w")).toMatchObject({ state: "shown", label: "tanıyor ×2" });
   // Without an overview nothing is quiet.
   expect(deriveGraph(stateWith(base), opts).overview).toBe(false);
 });
@@ -308,6 +308,6 @@ test("a pair with many relationships names the most common with its own count an
     edge("d", "h", "c8", "b1", "SERVES")];
   const v = deriveGraph(stateWith([{ type: "parts", t: 0, sub_questions: ["a"] }, { type: "edges", t: 0, part: 0, template: null, total: 8, edges: rows }]), opts);
   expect(v.links).toHaveLength(1);
-  expect(v.links[0].label).toBe("opposes ×3 +4 / serves");
+  expect(v.links[0].label).toBe("karşı çıkıyor ×3 +4 / serves");
   expect(v.links[0].count).toBe(8);
 });

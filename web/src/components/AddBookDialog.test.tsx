@@ -42,26 +42,26 @@ const upload = async () => userEvent.click(screen.getByRole("button", { name: UP
 
 test("the limits are shown before any file is chosen", () => {
   dialog();
-  expect(screen.getByText("EPUB or PDF, up to 50 MB. Add only books you own.")).toBeInTheDocument();
+  expect(screen.getByText("EPUB veya PDF, en fazla 50 MB. Yalnızca sahip olduğun kitapları ekle.")).toBeInTheDocument();
 });
 
 test("the drop zone takes a dropped book and suggests its world", () => {
   dialog();
-  const zone = screen.getByRole("button", { name: /Drop an EPUB or PDF/ });
+  const zone = screen.getByRole("button", { name: /EPUB veya PDF dosyasını buraya bırak/ });
   fireEvent.drop(zone, { dataTransfer: { files: [file("Alpha_Saga_3.epub")] } });
   expect(screen.getByText(/^Alpha_Saga_3\.epub · 1 KB$/)).toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "World for this book" })).toHaveValue("1");
+  expect(screen.getByRole("combobox", { name: "Bu kitabın dünyası" })).toHaveValue("1");
 });
 
 test("the picker takes a book; a wrong type or a file over 50 MB is refused before sending", async () => {
   dialog();
   const input = document.getElementById("add-file") as HTMLInputElement;
   fireEvent.change(input, { target: { files: [file("notes.txt")] } });  // past the picker's own filter
-  expect(screen.getByRole("alert")).toHaveTextContent("notes.txt is not an EPUB or PDF");
+  expect(screen.getByRole("alert")).toHaveTextContent("notes.txt bir EPUB veya PDF değil");
   const big = new File(["x"], "huge.pdf");
   Object.defineProperty(big, "size", { value: 51 * 1024 * 1024 });
   fireEvent.change(input, { target: { files: [big] } });
-  expect(screen.getByRole("alert")).toHaveTextContent("huge.pdf is larger than 50 MB.");
+  expect(screen.getByRole("alert")).toHaveTextContent("huge.pdf dosyası 50 MB'dan büyük.");
   expect(screen.queryByRole("button", { name: UPLOAD.upload })).toBeNull();
   expect(FakeXhr.last).toBeNull();
 });
@@ -76,13 +76,13 @@ test("upload sends the file, a new world by name and the CSRF token; progress sh
   expect(xhr.body!.get("world")).toBe("Gamma Isles");
   expect((xhr.body!.get("file") as File).name).toBe("Gamma_Isles.epub");
   act(() => xhr.progress(5, 10));
-  const bar = screen.getByRole("progressbar", { name: "Upload progress" });
+  const bar = screen.getByRole("progressbar", { name: "Yükleme ilerlemesi" });
   expect(bar).toHaveAttribute("aria-valuenow", "50");
   expect(screen.getByRole("button", { name: UPLOAD.uploading })).toBeDisabled();
   act(() => xhr.progress(10, 10));
   expect(screen.getByText(UPLOAD.checking)).toBeInTheDocument();
   await act(async () => xhr.reply(202, ok()));
-  expect(screen.getByText("Processing started")).toBeInTheDocument();
+  expect(screen.getByText("İşleme başladı")).toBeInTheDocument();
   expect(screen.getByText(UPLOAD.next.processing)).toBeInTheDocument();
   expect(props.onUploaded).toHaveBeenCalledWith(expect.objectContaining({ book_id: "b123" }));
   await userEvent.click(screen.getByRole("button", { name: UPLOAD.openLibrary }));
@@ -101,8 +101,8 @@ test("a book waiting on the user's own token cap says so, not Gemini's allowance
   await choose();
   await upload();
   await act(async () => FakeXhr.last!.reply(202, ok({ processing: { state: "waiting", reason: "token_cap", resumable_at: "2026-11-06T08:00:00Z" } })));
-  expect(screen.getByText(/Your daily token cap is reached, so the book waits\./)).toBeInTheDocument();
-  expect(screen.queryByText(/Today's allowance/)).toBeNull();
+  expect(screen.getByText(/Günlük token sınırına ulaşıldı\./)).toBeInTheDocument();
+  expect(screen.queryByText(/günlük limit doldu/)).toBeNull();
 });
 
 test("a queued, busy or waiting book says what happens next", async () => {
@@ -110,8 +110,8 @@ test("a queued, busy or waiting book says what happens next", async () => {
   await choose();
   await upload();
   await act(async () => FakeXhr.last!.reply(202, ok({ processing: { state: "waiting", resumable_at: "2026-11-06T08:00:00Z" } })));
-  expect(screen.getByText("Book added")).toBeInTheDocument();
-  expect(screen.getByText(/Today's allowance is used up, so the book waits\. Press Continue in the Library after \d\d:\d\d/)).toBeInTheDocument();
+  expect(screen.getByText("Kitap eklendi")).toBeInTheDocument();
+  expect(screen.getByText(/Bugünkü günlük limit doldu\. \d\d:\d\d sonrasında/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: UPLOAD.another }));
   await choose();
   await upload();
@@ -140,7 +140,7 @@ test("already added links to the book that is there", async () => {
   await choose();
   await upload();
   await act(async () => FakeXhr.last!.reply(409, { error: { code: "already_added", message: "" }, book_id: "old1" }));
-  expect(screen.getByRole("alert")).toHaveTextContent("That book is already in your library.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Bu kitap zaten kütüphanende mevcut.");
   await userEvent.click(screen.getByRole("button", { name: UPLOAD.openLibrary }));
   expect(props.onOpenBook).toHaveBeenCalledWith("old1");
 });
@@ -166,7 +166,7 @@ test("cancel stops the upload", async () => {
   const xhr = FakeXhr.last!;
   await userEvent.click(screen.getByRole("button", { name: UPLOAD.cancel }));
   expect(xhr.aborted).toBe(true);
-  expect(screen.getByRole("alert")).toHaveTextContent("The upload was cancelled.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Yükleme iptal edildi.");
 });
 
 test("the terminal command is a disclosure in local mode only", async () => {
@@ -194,7 +194,7 @@ test("on a paid provider, a costly book shows the estimate and starts only when 
     output_tokens: 315000, estimated_cost_usd: 4.66, needs_confirm: true, is_estimate: true };
   await act(async () => FakeXhr.last!.reply(202, ok({ processing: { state: "needs_confirm", estimate } })));
   expect(screen.getByText(ESTIMATE.text(1071000, 4.66))).toBeInTheDocument();
-  expect(screen.getByText(/about 1\.1 million tokens, roughly \$4\.66/)).toBeInTheDocument();
+  expect(screen.getByText(/yaklaşık 1\.1 milyon token harcar, kabaca \$4\.66/)).toBeInTheDocument();
   // (the dialog's one read on opening is the free classics status; nothing starts the book)
   expect(fetchMock).not.toHaveBeenCalledWith("/api/books/b123/continue", expect.anything());
   await userEvent.click(screen.getByRole("button", { name: ESTIMATE.confirm }));
@@ -210,7 +210,7 @@ test("a big book on Gemini's free tier gets a heads-up with its size and when it
   await act(async () => FakeXhr.last!.reply(202, ok({ processing: { state: "queued", job: 4,
     big_book: { parts: 1057, days: 3, finish_at: finish, rough: true, sample: true } } })));
   expect(screen.getByRole("note")).toHaveTextContent(
-    /^This is a big book \(about 1,050 parts\)\. On Gemini’s free tier it should be ready in about 3 days; LORE keeps going on its own, and you can explore the sample book meanwhile\.$/);
+    /^Bu büyük bir kitap \(yaklaşık 1\.050 parça\)\. Ücretsiz Gemini katmanında tahmini bitiş: yaklaşık 3 gün içinde; LORE kendisi devam eder, bu sırada örnek kitabı keşfedebilirsin\.$/);
 });
 
 test("a book that fits today's requests gets no heads-up", async () => {

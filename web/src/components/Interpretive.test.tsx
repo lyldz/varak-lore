@@ -145,8 +145,8 @@ test("one muted line at the end says how many sections could not be written", ()
   const { container } = view(lens.full);
   const line = container.querySelector(".unwritten")!;
   expect(line.textContent).toBe(DEEP.unwritten(2));
-  expect(DEEP.unwritten(2)).toBe("2 sections couldn't be written");
-  expect(DEEP.unwritten(1)).toBe("1 section couldn't be written");
+  expect(DEEP.unwritten(2)).toBe("2 bölüm yazılamadı");
+  expect(DEEP.unwritten(1)).toBe("1 bölüm yazılamadı");
   const sectioned = container.querySelector(".sectioned")!;
   expect(sectioned.lastElementChild).toBe(line);
 });

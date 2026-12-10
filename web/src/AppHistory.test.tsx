@@ -77,15 +77,15 @@ test("a click outside closes the drawer; picking an entry closes it too", async 
 test("the header button that manages books reads Books", async () => {
   render(<App />);
   await screen.findByPlaceholderText(UI.askPlaceholder);
-  expect(screen.getByRole("button", { name: /^Books$/ })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /^Library$/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /^Kitaplar$/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Kütüphane$/ })).toBeNull();
 });
 
 const quick = () => screen.findByRole("dialog", { name: QUICK.title });
 
 test("Ctrl+K opens the quick switcher, filters, moves with arrows and Enter replays (switching world)", async () => {
   render(<App />);
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("1");
+  expect(await screen.findByRole("combobox", { name: "Dünya" })).toHaveValue("1");
   await userEvent.keyboard("{Control>}k{/Control}");
   const box = await quick();
   const input = within(box).getByRole("combobox", { name: QUICK.search });
@@ -100,7 +100,7 @@ test("Ctrl+K opens the quick switcher, filters, moves with arrows and Enter repl
   expect(opts[1]).toHaveAttribute("aria-selected", "true");
   await userEvent.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("dialog", { name: QUICK.title })).toBeNull());
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("2"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Dünya" })).toHaveValue("2"));
 });
 
 test("Escape closes the quick switcher", async () => {
@@ -122,9 +122,9 @@ test("Cmd+K works too", async () => {
 test("clicking an entry replays it and switches the world when it was asked elsewhere", async () => {
   render(<App />);
   await openHistory();
-  expect(await screen.findByRole("combobox", { name: "World" })).toHaveValue("1");
+  expect(await screen.findByRole("combobox", { name: "Dünya" })).toHaveValue("1");
   await userEvent.click(screen.getByRole("button", { name: "Who is Yan?" }));
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "World" })).toHaveValue("2"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Dünya" })).toHaveValue("2"));
   await openHistory();
   expect(screen.getByRole("button", { name: "Who is Yan?" })).toHaveAttribute("aria-current", "true");
   expect(localStorage.getItem("lore-world-v1")).toBe("2");
@@ -134,14 +134,14 @@ test("New chat clears the answer, returns the graph to the library and focuses t
   render(<App />);
   await openHistory();
   await userEvent.click(await screen.findByRole("button", { name: "Where is the marsh?" }));
-  expect(await screen.findByRole("group", { name: "Graph view" })).toBeInTheDocument();
+  expect(await screen.findByRole("group", { name: "Grafik görünümü" })).toBeInTheDocument();
   await openHistory(); // an answer: the This answer | Library toggle
   expect(screen.queryByText(UI.emptyIntro)).toBeNull();
   // The drawer's own New chat (the thread bar has one too).
   const drawer = screen.getByRole("dialog", { name: HISTORY.title });
   await userEvent.click(within(drawer).getByRole("button", { name: HISTORY.newQuestion }));
   expect(await screen.findByText(UI.emptyIntro)).toBeInTheDocument();
-  expect(screen.queryByRole("group", { name: "Graph view" })).toBeNull(); // nothing asked: the library alone
+  expect(screen.queryByRole("group", { name: "Grafik görünümü" })).toBeNull(); // nothing asked: the library alone
   expect(screen.getByText(UI.overviewStage)).toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole("textbox", { name: "Question" })).toHaveFocus());
 });

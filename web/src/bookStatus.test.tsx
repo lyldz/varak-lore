@@ -26,7 +26,7 @@ test("the ask box names several unprocessed books with their counts, and one nev
   const { rerender } = render(<AskBox onAsk={() => {}} busy={false}
     pending={[book("big", "chunked", { done: 969, total: 1051 }), book("two", "registered")]} />);
   expect(screen.getByRole("note", { name: PROCESSING.noteLabel })).toHaveTextContent(
-    `${PROCESSING.askMany(2)} BIG (969/1,051), TWO.`);
+    `${PROCESSING.askMany(2)} BIG (969/1.051), TWO.`);
   rerender(<AskBox onAsk={() => {}} busy={false} pending={[book("two", "registered")]} />);
   expect(screen.getByRole("note", { name: PROCESSING.noteLabel })).toHaveTextContent(`TWO ${PROCESSING.askOneNotStarted}`);
   rerender(<AskBox onAsk={() => {}} busy={false} />);

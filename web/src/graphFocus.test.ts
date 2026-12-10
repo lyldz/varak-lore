@@ -96,15 +96,15 @@ const small: AskEvent[] = [
 
 test("uncategorized relationships are left out when hidden: a merged label keeps its named part, a pair with only those goes", () => {
   const shown = whole(small, false);
-  expect(shown.links.find((l) => l.id === "a<->b")!.label).toBe("experiences ×2 +1");
+  expect(shown.links.find((l) => l.id === "a<->b")!.label).toBe("yaşıyor ×2 +1");
   expect(shown.links.some((l) => l.id === "a<->c")).toBe(true);
   const hidden = whole(small, true);
-  expect(hidden.links.find((l) => l.id === "a<->b")!.label).toBe("experiences ×2");
+  expect(hidden.links.find((l) => l.id === "a<->b")!.label).toBe("yaşıyor ×2");
   expect(hidden.links.find((l) => l.id === "a<->b")!.count).toBe(2);
   expect(hidden.links.some((l) => l.id === "a<->c")).toBe(false);
   expect(hidden.nodes.some((n) => n.id === "c")).toBe(false);          // reached only by uncategorized links
   expect(hidden.hiddenUncategorized).toBe(3);
-  expect(hidden.links.every((l) => !/uncategorized/.test(l.label))).toBe(true);
+  expect(hidden.links.every((l) => !/ilişkili/.test(l.label))).toBe(true);
 });
 
 test("uncategorized predicates leave an expansion's labels too, and a link with only those goes", () => {
@@ -114,9 +114,9 @@ test("uncategorized predicates leave an expansion's labels too, and a link with 
     { subject: "A", subject_id: "a", object: "F", object_id: "f", count: 2, predicates: { UNCATEGORIZED: 2 } }] };
   const state = small.reduce(askReducer, initialState("q"));
   const off = deriveGraph(state, { ...opts, expansions: [sub] });
-  expect(off.links.find((l) => l.id === "a<->e")!.label).toBe("uncategorized ×3 +1");
+  expect(off.links.find((l) => l.id === "a<->e")!.label).toBe("ilişkili ×3 +1");
   const on = deriveGraph(state, { ...opts, expansions: [sub], hideUncategorized: true });
-  expect(on.links.find((l) => l.id === "a<->e")!.label).toBe("located in");
+  expect(on.links.find((l) => l.id === "a<->e")!.label).toBe("bulunduğu yer");
   expect(on.links.some((l) => l.id === "a<->f")).toBe(false);
 });
 

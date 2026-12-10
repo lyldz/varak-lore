@@ -7,16 +7,16 @@ test("the Deep dive toggle is a labelled radio group with Auto, On and Off", () 
   render(<AskBox onAsk={() => {}} busy={false} depth="auto" onDepth={() => {}} />);
   const group = screen.getByRole("group", { name: DEEP.toggleLabel });
   expect(group).toBeInTheDocument();
-  expect(screen.getAllByRole("radio").map((r) => r.parentElement?.textContent)).toEqual(["Auto", "On", "Off"]);
-  expect(screen.getByRole("radio", { name: "Auto" })).toBeChecked();
+  expect(screen.getAllByRole("radio").map((r) => r.parentElement?.textContent)).toEqual(["Otomatik", "Açık", "Kapalı"]);
+  expect(screen.getByRole("radio", { name: "Otomatik" })).toBeChecked();
 });
 
 test("choosing a state reports it", () => {
   const onDepth = vi.fn();
   render(<AskBox onAsk={() => {}} busy={false} depth="auto" onDepth={onDepth} />);
-  fireEvent.click(screen.getByRole("radio", { name: "On" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Açık" }));
   expect(onDepth).toHaveBeenCalledWith("deep");
-  fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Kapalı" }));
   expect(onDepth).toHaveBeenLastCalledWith("focused");
 });
 
@@ -28,14 +28,14 @@ test("the cost note shows only when the toggle is On", () => {
   rerender(<AskBox onAsk={() => {}} busy={false} depth="deep" onDepth={() => {}} />);
   expect(screen.getByText(DEEP.costNote)).toBeInTheDocument();
   expect(screen.getByRole("group", { name: DEEP.toggleLabel })).toHaveAccessibleDescription(DEEP.costNote);
-  expect(DEEP.costNote).toBe("A deep answer can take a few dozen requests to your AI provider.");
+  expect(DEEP.costNote).toBe("Derin bir analiz yapay zeka sağlayıcından birkaç düzine istek harcayabilir.");
 });
 
 test("asking still works with the toggle present", () => {
   const onAsk = vi.fn();
   render(<AskBox onAsk={onAsk} busy={false} depth="auto" onDepth={() => {}} />);
   fireEvent.change(screen.getByLabelText("Question"), { target: { value: " who? " } });
-  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sor" }));
   expect(onAsk).toHaveBeenCalledWith("who?");
 });
 
@@ -57,11 +57,11 @@ test("Show spoilers applies to the next question only, then switches itself off"
   expect(screen.getByRole("status")).toHaveTextContent(POSITION.spoilerOn);
   const input = screen.getByLabelText("Question");
   fireEvent.change(input, { target: { value: "Who is the killer?" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sor" }));
   expect(onAsk).toHaveBeenLastCalledWith("Who is the killer?", true);
   expect(toggle).not.toBeChecked();
   fireEvent.change(input, { target: { value: "And then?" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+  fireEvent.click(screen.getByRole("button", { name: "Sor" }));
   expect(onAsk).toHaveBeenLastCalledWith("And then?");
 });
 
