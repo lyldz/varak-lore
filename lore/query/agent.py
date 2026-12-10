@@ -575,7 +575,7 @@ async def _parts(question, vector, models: QueryModels, kuzu,
 def _reading_place(scopes: list[Scope]) -> str | None:
     """Where the reader is ("up to chapter 9 (Heading) of <book>"), for the
     decomposer (decompose.POSITION_AWARE); None with no reading position."""
-    places = [s.position.place() for s in scopes if s.position is not None]
+    places = [s.position.place_en() for s in scopes if s.position is not None]
     return "; ".join(places) or None
 
 

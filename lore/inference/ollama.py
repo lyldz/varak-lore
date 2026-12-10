@@ -226,11 +226,16 @@ class OllamaProvider:
                     break
             vectors = [cached[t] for t in payload_texts]
         else:
-            response = await self._client.post(
-                "/api/embed", json={"model": model, "input": texts}
-            )
-            response.raise_for_status()
-            vectors = response.json()["embeddings"]
+            # EMBED_BATCH at a time: one request for a long book's thousands of
+            # texts times out on a busy one-CPU server. A timed-out batch is
+            # asked once more.
+            vectors = []
+            for start in range(0, len(texts), EMBED_BATCH):
+                batch = texts[start:start + EMBED_BATCH]
+                try:
+                    vectors += await self._embed_local(batch, model)
+                except httpx.TimeoutException:
+                    vectors += await self._embed_local(batch, model)
         # Caught here, LanceDB's error on a wrong-width vector names neither the model nor the fix.
         for vector in vectors:
             if len(vector) != EMBED_DIM:
@@ -239,6 +244,11 @@ class OllamaProvider:
                     " Use a model that supports `dimensions`, or one that is"
                     f" {EMBED_DIM} wide.")
         return vectors
+
+    async def _embed_local(self, texts: list[str], model: str) -> list[list[float]]:
+        response = await self._client.post("/api/embed", json={"model": model, "input": texts})
+        response.raise_for_status()
+        return response.json()["embeddings"]
 
     async def healthy(self) -> bool:
         try:

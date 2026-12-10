@@ -844,8 +844,8 @@ Every sentence lists the numbers of the facts it uses, in `claims`.
 - Write in your own words. Paraphrase, combine and summarise freely, as long
   as nothing is added that the facts do not say. Do not copy a fact's
   wording when plainer words say the same.
-- Always write EVERY sentence (including reading, counter, summary, limit and
-  gap items) in the same language as the Question. If the Question is in
+- Always write EVERY sentence and item, whatever its kind, in the same
+  language as the Question. If the Question is in
   Turkish, write natural Turkish throughout — never use English phrases like
   "On balance, the evidence suggests...".
 - Never put fact numbers, chapter numbers, book titles in brackets, or any

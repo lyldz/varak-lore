@@ -206,6 +206,18 @@ class PositionView:
             return _titles(self.finished) if self.finished else "henüz okunan kitap yok"
         return "; ".join([self._one(), *(o._one() for o in self.others)])
 
+    def place_en(self) -> str:
+        """`place` for prompts: they stay English, only what the reader sees
+        is translated."""
+        if self.book_id is None:
+            return _titles(self.finished) if self.finished else "no books yet"
+        parts = []
+        for view in (self, *self.others):
+            n = view.chapter if view.number is None else view.number
+            named = f" ({view.heading})" if view.heading and n else ""
+            parts.append(f"up to chapter {n}{named} of {view.title}")
+        return "; ".join(parts)
+
     def note(self) -> str:
         return f"Okuduğun yere göre cevaplandı: {self.place()}"
 

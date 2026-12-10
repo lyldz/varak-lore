@@ -639,7 +639,7 @@ def ashmere(config):
     ("The Lord of Ashmere since the siege", "book"),
     ("Who is the Lord of Ashmere?", "namesake"),
     ("who's the lord of ashmere", "namesake"),
-    ("Tell me everything about the Lord of Ashmere", "namesake"),
+    ("the Lord of Ashmere hakkında her şeyi anlat", "namesake"),
     ("What has happened to the Lord of Ashmere so far?", "namesake"),
     ("What do we know about the Lord of Ashmere?", "namesake"),
     ("Describe the Lord of Ashmere.", "namesake"),
@@ -656,8 +656,8 @@ async def test_story_wording_recaps_the_book_and_offers_its_namesake(ashmere) ->
     answer, _ = await ask(ashmere, scripted, question="Catch me up on The Lord of Ashmere")
     assert answer.template == "recap"
     assert answer.alternate.label == (
-        "Answered about the book · Ask about the Lord of Ashmere instead")
-    assert answer.alternate.question == "Tell me everything about the Lord of Ashmere"
+        "Kitap hakkında yanıtlandı · Bunun yerine the Lord of Ashmere hakkında sor")
+    assert answer.alternate.question == "the Lord of Ashmere hakkında her şeyi anlat"
 
 
 async def test_subject_wording_answers_about_the_namesake_and_offers_the_book(ashmere) -> None:
@@ -665,12 +665,12 @@ async def test_subject_wording_answers_about_the_namesake_and_offers_the_book(as
     subject: never a recap, and his node is a seed though it bears the title."""
     scripted = RecapModels(Recap("story"))
     answer, events = await ask(ashmere, scripted,
-                               question="Tell me everything about the Lord of Ashmere")
+                               question="the Lord of Ashmere hakkında her şeyi anlat")
     assert answer.template != "recap"
     seeded = {s["id"] for e in events if e["type"] == "seeds" for s in e["entities"]}
     assert "w_lord" in seeded
-    assert answer.alternate.label == "Answered about the Lord of Ashmere · Recap the book instead"
-    assert answer.alternate.question == "Catch me up on The Lord of Ashmere"
+    assert answer.alternate.label == "the Lord of Ashmere hakkında yanıtlandı · Bunun yerine kitabı özetle"
+    assert answer.alternate.question == "The Lord of Ashmere kitabını özetle"
 
 
 async def test_the_alternates_question_routes_to_the_other_reading(ashmere) -> None:
@@ -678,7 +678,7 @@ async def test_the_alternates_question_routes_to_the_other_reading(ashmere) -> N
                             question="Catch me up on The Lord of Ashmere")
     back, _ = await ask(ashmere, RecapModels(Recap("story")), question=recapped.alternate.question)
     assert recapped.template == "recap" and back.template != "recap"
-    assert back.alternate.question == "Catch me up on The Lord of Ashmere"
+    assert back.alternate.question == "The Lord of Ashmere kitabını özetle"
 
 
 @pytest.mark.parametrize("question", ["Recap Hollow Gate.", "Tell me everything about Hollow Keep",
@@ -695,8 +695,8 @@ async def test_the_alternate_reaches_the_api_and_is_absent_without_one(ashmere) 
     result = await tools.lore_search(ashmere, "Catch me up on The Lord of Ashmere",
                                      models=RecapModels(Recap("story")).models(), world=HOLLOW)
     assert result["alternate"] == {
-        "label": "Answered about the book · Ask about the Lord of Ashmere instead",
-        "question": "Tell me everything about the Lord of Ashmere"}
+        "label": "Kitap hakkında yanıtlandı · Bunun yerine the Lord of Ashmere hakkında sor",
+        "question": "the Lord of Ashmere hakkında her şeyi anlat"}
     result = await tools.lore_search(ashmere, QUESTION, models=RecapModels(Recap("story")).models(),
                                      world=HOLLOW)
     assert "alternate" not in result

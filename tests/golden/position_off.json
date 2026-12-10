@@ -16,7 +16,7 @@
    ]
   },
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [
@@ -244,7 +244,7 @@
    ]
   },
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [
@@ -426,7 +426,7 @@
    ]
   },
   "result": {
-   "answer": "The loaded books do not contain enough to answer that.",
+   "answer": "Y\u00fckl\u00fc kitaplar buna cevap vermek i\u00e7in yeterli bilgi i\u00e7ermiyor.",
    "answer_style": "claims",
    "claims": [],
    "edges": [

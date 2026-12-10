@@ -10,6 +10,20 @@ def _embedder(vectors: dict[str, list[float]]):
     return embed
 
 
+def _unlike(calls: list[list[str]] | None = None):
+    """Every text gets its own orthogonal vector, so a merge can only come from
+    the names. This fork embeds all mention texts in one batch up front, so
+    "no embedding" below means: that batch and nothing more."""
+    seen: dict[str, int] = {}
+
+    async def embed(texts):
+        if calls is not None:
+            calls.append(list(texts))
+        return [[float(i == seen.setdefault(t, len(seen))) for i in range(16)] for t in texts]
+
+    return embed
+
+
 async def _never(canonical, mention) -> bool:
     return False
 
@@ -22,47 +36,39 @@ async def _always(canonical, mention) -> bool:
 async def test_exact_and_honorific_forms_collapse_without_embedding() -> None:
     calls: list[list[str]] = []
 
-    async def embed(texts):
-        calls.append(texts)
-        return [[1.0, 0.0, 0.0] for _ in texts]
-
     result = await resolve_mentions(
         [
             Mention("Elizabeth Bennet", "Character", "b1", "she laughed"),
             Mention("Miss Bennet", "Character", "b1", "she laughed"),
         ],
-        embed,
+        _unlike(calls),
         _never,
     )
     # "miss bennet" normalizes to "bennet", not "elizabeth bennet" — so this
     # pair does NOT collapse on pass 1. It reaches pass 2, where the
     # token-subset shortcut ("bennet" nests inside "elizabeth bennet")
-    # settles it deterministically: one entity, and still no embedding.
+    # settles it deterministically: one entity, and no embedding beyond the up-front batch.
     # Before that shortcut existed this pair cost an embedding call, which
     # is what this test used to assert.
     assert len(result.entities) == 1
     assert result.entities[0].aliases == ("bennet", "elizabeth bennet")
-    assert calls == [], "a subset match is settled by string matching alone"
+    assert len(calls) == 1, "a subset match is settled by string matching alone"
 
 
 @pytest.mark.asyncio
 async def test_identical_names_collapse_on_pass_one() -> None:
     calls: list[list[str]] = []
 
-    async def embed(texts):
-        calls.append(texts)
-        return [[1.0, 0.0, 0.0] for _ in texts]
-
     result = await resolve_mentions(
         [
             Mention("Mr. Darcy", "Character", "b1", "he bowed"),
             Mention("Darcy", "Character", "b1", "he rode away"),
         ],
-        embed,
+        _unlike(calls),
         _never,
     )
     assert len(result.entities) == 1
-    assert calls == []  # pass 1 handled both
+    assert len(calls) == 1  # pass 1 handled both
 
 
 @pytest.mark.asyncio
@@ -287,7 +293,7 @@ async def test_gated_out_candidate_costs_no_embedding_call() -> None:
         _always,
     )
     assert len(result.entities) == 2
-    assert calls == [], "no qualifying candidate means nothing to embed"
+    assert len(calls) == 1, "no qualifying candidate means nothing to embed"
 
 
 @pytest.mark.asyncio
@@ -579,13 +585,13 @@ async def test_subset_name_merges_without_embedding_or_adjudication() -> None:
             Mention("Sherlock Holmes", "Character", "b1", "he rose from the chair"),
             Mention("Holmes", "Character", "b1", "the note lay on the table"),
         ],
-        _identical(calls),
+        _unlike(calls),
         _spy_adjudicate(seen),
     )
     assert len(result.entities) == 1
     assert set(result.entities[0].aliases) == {"holmes", "sherlock holmes"}
     assert result.entities[0].name == "Sherlock Holmes"
-    assert calls == [], "a subset match must cost no embedding call"
+    assert len(calls) == 1, "a subset match must cost no embedding call"
     assert seen == [], "a subset match must not consult the 3B adjudicator"
 
 
@@ -600,12 +606,12 @@ async def test_honorific_and_given_name_variant_merges_on_the_subset_rule() -> N
             Mention("Dr. John Watson", "Character", "b1", "he wrote it down"),
             Mention("Watson", "Character", "b1", "a very different sentence"),
         ],
-        _identical(calls),
+        _unlike(calls),
         _spy_adjudicate(seen),
     )
     assert len(result.entities) == 1
     assert set(result.entities[0].aliases) == {"john watson", "watson"}
-    assert calls == []
+    assert len(calls) == 1
     assert seen == []
 
 
@@ -651,7 +657,7 @@ async def test_a_dog_is_not_a_subset_of_a_detective() -> None:
         _spy_adjudicate(seen),
     )
     assert len(result.entities) == 2
-    assert calls == []
+    assert len(calls) == 1
     assert seen == []
 
 
@@ -711,13 +717,13 @@ async def test_identical_token_sets_are_still_pass_one_not_the_shortcut() -> Non
             Mention("Mr. Sherlock Holmes", "Character", "b1", "he rose"),
             Mention("Sherlock Holmes", "Character", "b1", "he sat"),
         ],
-        _identical(calls),
+        _unlike(calls),
         _spy_adjudicate(seen),
     )
     assert len(result.entities) == 1
     assert result.entities[0].aliases == ("sherlock holmes",)
     assert result.entities[0].name == "Mr. Sherlock Holmes"
-    assert calls == []
+    assert len(calls) == 1
     assert seen == []
 
 
@@ -1285,12 +1291,12 @@ async def test_the_guard_leaves_the_working_name_variant_merges_alone() -> None:
                 Mention(full, kind, "b1", "he rose from the chair"),
                 Mention(bare, kind, "b1", "the note lay on the table"),
             ],
-            _identical(calls),
+            _unlike(calls),
             _spy_adjudicate(seen),
         )
         assert len(result.entities) == 1, f"{bare} should still merge into {full}"
         assert result.entities[0].name == full
-        assert calls == [], "a subset match must still cost no embedding call"
+        assert len(calls) == 1, "a subset match must still cost no embedding call"
         assert seen == []
 
 

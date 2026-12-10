@@ -7,7 +7,9 @@ from lore.resolve.resolver import Mention, resolve_mentions
 
 
 async def _no_embed(texts):
-    raise AssertionError("an exact-name join needs no embedding")
+    """No similarity to go on: every text is orthogonal, so a join can only come
+    from the names. (This fork embeds all mention texts in one batch up front.)"""
+    return [[float(i == j) for j in range(len(texts))] for i in range(len(texts))]
 
 
 async def _never(canonical, mention) -> bool:

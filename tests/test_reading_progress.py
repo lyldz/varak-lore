@@ -65,16 +65,16 @@ def test_several_books_of_unknown_order_may_be_in_progress_at_once():
     books, view = made(Progress.of({"x": 2, "y": 5}))
     assert books.caps == {"x": 2, "y": 5}
     assert {view.book_id, *(o.book_id for o in view.others)} == {"x", "y"}
-    assert view.note().count("up to chapter") == 2
+    assert view.note().count("kitabında") == 2
 
 
 def test_with_no_book_in_progress_the_note_names_the_finished_books():
     books, view = made(Progress.of({}, ["b1", "b2", "b3", "d1", "d2"]))
     assert set(books) == {"x", "y"} and not books.capped
     assert view.book_id is None
-    assert view.note() == "Answered from what you've read: Other series and Standalone"
+    assert view.note() == "Okuduğun yere göre cevaplandı: Other series and Standalone"
     _, nothing = made(Progress.of({}, list(WORLD)))
-    assert nothing.note() == "Answered from what you've read: no books yet"
+    assert nothing.note() == "Okuduğun yere göre cevaplandı: henüz okunan kitap yok"
 
 
 # --- series order fills itself in -----------------------------------------------------
