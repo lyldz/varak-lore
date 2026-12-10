@@ -1,7 +1,9 @@
+/// <reference types="vite/client" />
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TopBar } from "./TopBar";
 import { applyTheme } from "../theme";
+import pyproject from "../../../pyproject.toml?raw";
 
 vi.mock("../api", () => ({
   api: { quota: () => Promise.resolve({ error: { code: "x", message: "x" } }), mcp: () => Promise.resolve({ error: { code: "x", message: "x" } }),
@@ -140,4 +142,15 @@ test("after an upload the page refetches, and the success link opens the Library
   expect(screen.getByRole("dialog", { name: "Library" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog", { name: "Add a book" })).toBeNull();
   vi.unstubAllGlobals();
+});
+
+test("the header reads LORE Reader with one version label, taken from pyproject.toml", () => {
+  const version = /^version\s*=\s*"([^"]+)"/m.exec(pyproject)![1];
+  bar();
+  const mark = document.querySelector("header .mark")!;
+  expect(mark.textContent).toMatch(/^LOREReaderv/);
+  const tags = mark.querySelectorAll(".build-tag");
+  expect(tags).toHaveLength(1);
+  expect(tags[0].textContent!.startsWith(`v${version}`)).toBe(true);
+  expect(tags[0].getAttribute("title")).toContain(`Sürüm ${version}`);
 });
