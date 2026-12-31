@@ -102,6 +102,12 @@ def processing_model(state: dict, config) -> tuple[str, str | None, bool]:
     provider = state["active"]
     row = next((p for p in state["providers"] if p["provider"] == provider), {})
     model = row.get("fast_model") or row.get("model")
+    server = state.get("server")
+    if not row.get("connected") and server is not None:
+        # Self-host: no key of their own means the worker runs on the
+        # provider the admin set for everyone.
+        provider = server["provider"]
+        model = server["model"]
     if provider == ANTHROPIC and model not in roles.ANTHROPIC_MODELS:
         model = roles.ANTHROPIC_DEFAULT
     paid = provider == GEMINI and bool(state.get("gemini_paid"))
