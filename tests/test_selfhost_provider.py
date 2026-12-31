@@ -34,8 +34,7 @@ def fake_server(requests: list):
     return httpx.MockTransport(handle)
 
 
-@pytest.fixture
-def env(tmp_path, monkeypatch):
+def _env(tmp_path, monkeypatch):
     monkeypatch.setenv("LORE_SELFHOST", "1")
     root = LoreConfig(data_dir=tmp_path / "root")
     sessions, _url = central_sessions(tmp_path, users=("root", "alice"))
@@ -45,6 +44,12 @@ def env(tmp_path, monkeypatch):
     seen: list = []
     app = make_app(root, sessions, selfhost=True, auth=make_settings(selfhost=True),
                    providers={}, local_model_transport=fake_server(seen))
+    return app, sessions, seen, root
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    app, sessions, seen, _root = _env(tmp_path, monkeypatch)
     return app, sessions, seen
 
 
@@ -102,6 +107,38 @@ def test_a_users_own_key_wins_over_the_admins_provider(env):
     give_key(sessions, "alice")
     creds = keys.credentials_for("alice")
     assert (creds.provider, creds.key, creds.source) == ("gemini", FAKE_KEY, "user")
+
+
+def test_the_estimate_and_usage_use_the_admins_provider_without_a_personal_key(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("LORE_LLM_BASE_URL", "http://gateway:8080/v1")
+    monkeypatch.setenv("LORE_LLM_MODEL", "artemis")
+    app, sessions, _seen, root = _env(tmp_path, monkeypatch)
+    from lore.db.sqlite import open_db
+    from lore.tenancy import config_for
+
+    conn = open_db(config_for(root, "alice").sqlite_path)
+    conn.execute("INSERT INTO books (id, title, file_path) VALUES ('b1', 'Book', 'x')")
+    conn.executemany(
+        "INSERT INTO chunks (id, book_id, chapter_seq, scene_seq, seq, text)"
+        " VALUES (?, 'b1', 1, 1, ?, 't')", [(f"c{i}", i) for i in range(4)])
+    conn.commit()
+    conn.close()
+
+    alice = sign_in(app, sessions, "alice")
+    estimate = alice.get("/api/books/b1/estimate").json()
+    assert estimate["provider"] == "openai_compatible"
+    assert estimate["model"] == "artemis"
+    assert estimate["mode"] == "local" and estimate["per_day"] is None
+    usage = alice.get("/api/books").json()["usage"]
+    assert usage["provider"] == "openai_compatible"
+    assert usage["mode"] == "metered"
+
+    # Their own key still wins over the admin's provider.
+    give_key(sessions, "alice")
+    own = alice.get("/api/books/b1/estimate").json()
+    assert own["provider"] == "gemini" and own["mode"] == "free"
+    assert own["per_day"] > 0
 
 
 def test_the_admin_sets_a_cloud_key_and_it_is_never_shown_back(env):

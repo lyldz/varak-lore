@@ -1281,7 +1281,14 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
             state = key_service.providers(user.id)
             provider = state["active"]
             row = next(p for p in state["providers"] if p["provider"] == provider)
-            model = row["fast_model"] or row["model"]
+            if not row["connected"] and state["server"] is not None:
+                # Self-host: a reader with no key of their own processes on
+                # the admin's provider for everyone (credentials_for).
+                server = key_service.server_provider() or state["server"]
+                provider = server["provider"]
+                model = server.get("fast_model") or server.get("model")
+            else:
+                model = row["fast_model"] or row["model"]
         if provider == "anthropic" and model not in roles.ANTHROPIC_MODELS:
             model = roles.ANTHROPIC_DEFAULT
         return provider, model

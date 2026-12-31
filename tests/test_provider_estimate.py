@@ -1,6 +1,7 @@
 """The rough processing estimate shown before a paid provider starts a book."""
 import sqlite3
 
+from lore.config import LoreConfig
 from lore.inference.providers import estimate as E
 
 
@@ -28,3 +29,20 @@ def test_chunk_count():
     conn.executemany("INSERT INTO chunks VALUES (?, ?)",
                      [("a", "b1"), ("b", "b1"), ("c", "b2")])
     assert E.chunk_count(conn, "b1") == 2 and E.chunk_count(conn, "zz") == 0
+
+
+def test_processing_model_follows_the_self_host_provider_without_a_personal_key():
+    state = {
+        "active": "gemini",
+        "providers": [{"provider": "gemini", "connected": False,
+                       "model": None, "fast_model": None}],
+        "gemini_paid": False,
+        "server": {"provider": "openai_compatible", "model": "artemis"},
+    }
+    assert E.processing_model(state, LoreConfig()) == (
+        "openai_compatible", "artemis", False)
+    # A personal key keeps the personal choice.
+    state["providers"][0].update(connected=True, model="gemini-3-flash",
+                                 fast_model="gemini-3.1-flash-lite")
+    assert E.processing_model(state, LoreConfig()) == (
+        "gemini", "gemini-3.1-flash-lite", False)
