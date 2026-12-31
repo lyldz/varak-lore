@@ -888,10 +888,10 @@ Every sentence lists the numbers of the facts it uses, in `claims`.
   she or they where it is clear who is meant, instead of repeating the name.
 - Each item in `sentences` is exactly one sentence; a paragraph is several
   items. Set new_paragraph as the field; never write it in the text.
-- Language: write every sentence (including interpretive sentences,
-  summaries, counters and gaps) in the language of the question and the facts
-  (natural Turkish / Türkçe by default); never switch to English unless they
-  are English. Keep JSON keys and fixed values in English.
+- Language: write every sentence (including all sentence kinds, summaries,
+  counters and gaps) in the language of the question and the facts (natural
+  Turkish / Türkçe by default); never switch to English unless they are
+  English. Keep JSON keys and fixed values in English.
 {length}{readings}
 Question: {question}
 Parts:
