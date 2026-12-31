@@ -68,3 +68,15 @@ def _no_star_fetch(request, monkeypatch):
     """The hosted app asks GitHub for its star count in the background: not here."""
     if "test_stars" not in request.node.nodeid:
         monkeypatch.setattr("lore.web.stars.fetch_stars", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def _legacy_tests_ignore_the_processing_window(request, monkeypatch):
+    """Existing tests assume a book starts when asked, whatever the wall
+    clock (their fixed clocks are midday in Istanbul). The nightly window is
+    on by default in production; tests that exercise it mark themselves
+    `processing_window` or build the schedule directly."""
+    if request.node.get_closest_marker("processing_window"):
+        return
+    from lore.orchestrator import schedule
+    monkeypatch.setattr(schedule, "enabled", lambda config: False)
