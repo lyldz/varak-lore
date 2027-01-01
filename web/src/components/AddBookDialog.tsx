@@ -3,7 +3,7 @@ import type { AddBookTab } from "../addBook";
 import { api, isError } from "../api";
 import { CLASSICS, ESTIMATE, OPDS, UI, UPLOAD, WORLDS, uploadError } from "../messages";
 import { shellQuote } from "../shell";
-import type { ClassicsStatus, OpdsStatus, UploadError, UploadResult, World } from "../types";
+import type { Book, ClassicsStatus, OpdsStatus, UploadError, UploadResult, World } from "../types";
 import { MAX_UPLOAD_BYTES, uploadBook, type UploadProgress } from "../upload";
 import { suggestWorld } from "../worlds";
 import { bigBookNote } from "../freeTier";
@@ -22,8 +22,8 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-d
 // book from Project Gutenberg's catalogue, which the server fetches and adds the same way. `multi`: the multi-user app, which has no terminal to offer.
 // An added book opens in Read (`onRead`) at once, unless there is something to say about its processing first. `onUploaded`: a book
 // was added (the page refetches its books and worlds). `onOpenBook`: open the Library at that book.
-export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = [], multi = false, onUploaded, onOpenBook, onRead }:
-  { open: boolean; tab?: AddBookTab; onClose: () => void; worlds?: World[]; multi?: boolean; onUploaded?: (r: UploadResult) => void;
+export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = [], books = [], multi = false, onUploaded, onOpenBook, onRead }:
+  { open: boolean; tab?: AddBookTab; onClose: () => void; worlds?: World[]; books?: Book[]; multi?: boolean; onUploaded?: (r: UploadResult) => void;
     onOpenBook?: (bookId: string) => void; onRead?: (r: UploadResult) => void }) {
   const [file, setFile] = useState<File | null>(null);
   // The world the book goes to: an existing world's id (as a string) or NEW_WORLD with a name. Starts at the suggestion.
@@ -179,7 +179,7 @@ export function AddBookDialog({ open, tab: startTab = "file", onClose, worlds = 
             </div>
           ) : opds && tab === "opds" ? (
             <div id="add-panel" role="tabpanel" aria-labelledby="add-tab-opds">
-              <BookOrbit worlds={worlds} onAdded={added} onOpenBook={openBook} />
+              <BookOrbit worlds={worlds} books={books} onAdded={added} onOpenBook={openBook} />
               <div className="row-end">
                 <button className="tbtn" type="button" onClick={onClose}>{UPLOAD.close}</button>
               </div>
