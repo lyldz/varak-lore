@@ -50,7 +50,7 @@ export function TopBar({ books, hiddenBooks, onBooksChange, showInternals, refre
       <SettingsDialog worlds={worlds} world={world} onWorldChange={onWorldChange} depth={depth} onDepth={onDepth}
         showInternals={showInternals} onShowInternals={onShowInternals}
         onPositionSynced={() => { onLibraryChange?.(); onPositionChange?.(); }} />
-      <AddBookDialog open={adding} tab={addTab} onClose={() => setAdding(false)} worlds={worlds} multi={multi}
+      <AddBookDialog open={adding} tab={addTab} onClose={() => setAdding(false)} worlds={worlds} books={books} multi={multi}
         onUploaded={() => onLibraryChange?.()} onRead={onReadAdded}
         onOpenBook={(id) => { setAdding(false); openLibrary({ focus: id }); }} />
     </header>

@@ -67,12 +67,12 @@ class FakeOrbit:
         self.requests.append(request)
         key = request.url.path
         if request.url.query:
-            key = key + "?" + str(request.url.query)
+            key = key + "?" + request.url.query.decode()
         if request.url.path.endswith("/catalog") and request.url.params.get("q"):
             hit = self.files.get("search:" + request.url.params["q"])
             if hit:
                 return httpx.Response(200, content=hit[0], headers={"Content-Type": hit[1]})
-        item = self.files.get(request.url.path)
+        item = self.files.get(key) or self.files.get(request.url.path)
         if item is None:
             return httpx.Response(404)
         body, ctype = item
@@ -214,3 +214,63 @@ def test_add_refuses_a_foreign_href(local):
     r = client.post("/api/opds/add", json={"href": "https://evil.test/book.epub"})
     assert r.status_code == 403 and r.json()["error"]["code"] == "opds_forbidden"
     assert fake.requests == [] or all("evil.test" not in str(req.url) for req in fake.requests)
+
+
+def test_series_feed_series_books_and_search_stay_on_the_configured_origin(tmp_path):
+    series_folder = f"""
+  <entry>
+    <id>urn:nav:series</id>
+    <title>Series</title>
+    <link rel="subsection" type="application/atom+xml" href="{CATALOG}/series"/>
+  </entry>
+"""
+    series_entry = f"""
+  <entry>
+    <id>series:9</id>
+    <title>Robert Langdon</title>
+    <link rel="subsection" type="application/atom+xml"
+          href="{CATALOG}/catalog?seriesId=9"/>
+  </entry>
+"""
+    series_book = f"""
+  <entry>
+    <id>urn:book:9</id>
+    <title>Da Vinci Şifresi</title>
+    <author><name>Dan Brown</name></author>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip"
+          href="{CATALOG}/download/9.epub"/>
+  </entry>
+"""
+    fake = FakeOrbit({
+        "/api/v1/opds": (feed_xml(series_folder), "application/atom+xml"),
+        "/api/v1/opds/search.xml": (OSD, "application/opensearchdescription+xml"),
+        "/api/v1/opds/series": (feed_xml(series_entry), "application/atom+xml"),
+        "/api/v1/opds/catalog?seriesId=9": (feed_xml(series_book), "application/atom+xml"),
+        "search:Robert Langdon": (feed_xml(series_book), "application/atom+xml"),
+    })
+    cfg = LoreConfig(data_dir=tmp_path / "lib")
+    app = create_app(cfg, stages_factory=lambda c: [], clock=lambda: NOW,
+                     opds_settings=settings(),
+                     opds_transport=httpx.MockTransport(fake.handler),
+                     opds_resolve=public)
+    client = TestClient(app, base_url="http://127.0.0.1:8766")
+    root = client.get("/api/opds/list").json()
+    series = next(e for e in root["entries"] if e["title"] == "Series")
+    assert series["kind"] == "nav" and series["href"] == CATALOG + "/series"
+
+    listed = client.get("/api/opds/list", params={"href": series["href"]}).json()
+    (entry,) = listed["entries"]
+    assert entry["title"] == "Robert Langdon"
+    assert entry["href"] == CATALOG + "/catalog?seriesId=9"
+
+    books = client.get("/api/opds/list", params={"href": entry["href"]}).json()
+    assert [b["title"] for b in books["entries"]] == ["Da Vinci Şifresi"]
+    assert books["entries"][0]["kind"] == "book"
+
+    found = client.get("/api/opds/list", params={"q": "Robert Langdon"}).json()
+    assert [b["title"] for b in found["entries"]] == ["Da Vinci Şifresi"]
+
+    before = len(fake.requests)
+    refused = client.get("/api/opds/list", params={"href": "https://evil.test/api/v1/opds/series"})
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "opds_forbidden"
+    assert len(fake.requests) == before
