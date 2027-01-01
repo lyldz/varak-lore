@@ -31,7 +31,7 @@ const themes: Plugin = {
 };
 
 // The version shown in the app header comes from pyproject.toml (lore/__init__.py's version too).
-const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(new URL("../pyproject.toml", import.meta.url), "utf8"))?.[1] ?? "1.2.0";
+const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(new URL("../pyproject.toml", import.meta.url), "utf8"))?.[1] ?? "1.2.1";
 
 export default defineConfig({
   plugins: [react(), themes],

@@ -1,5 +1,8 @@
 import type { Book, OpdsEntry, World } from "./types";
-import { foldTr, isInLibrary, isSeriesEntry, libraryTitleKeys, matchSeries } from "./opds";
+import {
+  foldTr, formatSeriesIndex, formatSeriesOrder, formatSeriesTag, isInLibrary, isSeriesEntry,
+  libraryTitleKeys, matchSeries, sortSeriesEntries,
+} from "./opds";
 
 const nav = (title: string, href: string): OpdsEntry => ({ id: href, title, authors: [], kind: "nav", href, download: null });
 
@@ -67,4 +70,43 @@ test("non-Latin titles are kept as library keys and get the badge", () => {
   expect(isInLibrary("日本語", keys)).toBe(true);
   expect(isInLibrary("العربية", keys)).toBe(true);
   expect(isInLibrary("Другая книга", keys)).toBe(false);
+});
+
+test("series tags format whole, decimal and missing numbers without trailing .0", () => {
+  expect(formatSeriesIndex(1)).toBe("1");
+  expect(formatSeriesIndex(2.5)).toBe("2.5");
+  expect(formatSeriesIndex(2.0)).toBe("2");
+  expect(formatSeriesIndex(null)).toBe("");
+  expect(formatSeriesOrder(1)).toBe("#1");
+  expect(formatSeriesOrder(2.5)).toBe("#2.5");
+  expect(formatSeriesOrder(null)).toBe("");
+  expect(formatSeriesOrder(undefined)).toBe("");
+  expect(formatSeriesTag("Robert Langdon", 1)).toBe("Robert Langdon #1");
+  expect(formatSeriesTag("Hizmetci", 2.5)).toBe("Hizmetci #2.5");
+  expect(formatSeriesTag("Bill Hodges", null)).toBe("Bill Hodges");
+  expect(formatSeriesTag(null, 2)).toBe("");
+  expect(formatSeriesTag("  ", 2)).toBe("");
+});
+
+const seriesBook = (id: string, title: string, series_index?: number | null): OpdsEntry => ({
+  id, title, authors: ["An Author"], kind: "book", href: `https://books.test/${id}.epub`,
+  download: `https://books.test/${id}.epub`, series: "Robert Langdon", series_index,
+});
+
+test("series entries sort by index ascending with unnumbered last and ties in original order", () => {
+  const entries = [
+    seriesBook("half", "Half", 2.5),
+    seriesBook("none-a", "None A", null),
+    seriesBook("two-a", "Two A", 2),
+    seriesBook("three", "Three", 3),
+    seriesBook("one", "One", 1),
+    seriesBook("two-b", "Two B", 2),
+    seriesBook("none-b", "None B", undefined),
+  ];
+  const original = [...entries];
+  expect(sortSeriesEntries(entries).map((e) => e.id)).toEqual([
+    "one", "two-a", "two-b", "half", "three", "none-a", "none-b",
+  ]);
+  expect(entries).toEqual(original);
+  expect(sortSeriesEntries([])).toEqual([]);
 });

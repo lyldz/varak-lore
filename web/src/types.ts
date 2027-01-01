@@ -323,7 +323,8 @@ export type ClassicFetchState = { id: number; state: "fetching"; received: numbe
 export interface UploadError { error: ApiError; book_id?: string }
 // BookOrbit OPDS (GET /api/opds, /api/opds/list).
 export interface OpdsStatus { enabled: boolean }
-export interface OpdsEntry { id: string; title: string; authors: string[]; kind: "book" | "nav"; href: string; download: string | null }
+export interface OpdsEntry { id: string; title: string; authors: string[]; kind: "book" | "nav"; href: string; download: string | null;
+  series?: string | null; series_index?: number | null }
 export interface OpdsList { title: string; entries: OpdsEntry[]; next: string | null }
 
 // One admin action (release step 6): who did what to whom.

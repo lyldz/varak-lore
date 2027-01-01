@@ -147,6 +147,56 @@ def test_list_and_search(local):
     assert any(r.headers.get("authorization", "").startswith("Basic ") for r in fake.requests)
 
 
+def test_list_entries_carry_series_and_series_index(tmp_path):
+    entries = f"""
+  <entry>
+    <id>urn:book:1</id>
+    <title>Da Vinci Şifresi</title>
+    <author><name>Dan Brown</name></author>
+    <link rel="http://opds-spec.org/sort/series"
+          href="{CATALOG}/catalog?seriesId=9" title="Robert Langdon #2"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip"
+          href="{CATALOG}/download/1.epub"/>
+  </entry>
+  <entry>
+    <id>urn:book:2</id>
+    <title>Hizmetci 2.5</title>
+    <author><name>An Author</name></author>
+    <link rel="http://opds-spec.org/sort/series"
+          href="{CATALOG}/catalog?seriesId=10" title="Hizmetci #2.5"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip"
+          href="{CATALOG}/download/2.epub"/>
+  </entry>
+  <entry>
+    <id>urn:book:3</id>
+    <title>Asla Geri Adım Atma</title>
+    <author><name>Stephen King</name></author>
+    <link rel="http://opds-spec.org/sort/series"
+          href="{CATALOG}/catalog?seriesId=11" title="Bill Hodges"/>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip"
+          href="{CATALOG}/download/3.epub"/>
+  </entry>
+  <entry>
+    <id>urn:book:4</id>
+    <title>Seri Baglantisi Olmayan</title>
+    <author><name>An Author</name></author>
+    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip"
+          href="{CATALOG}/download/4.epub"/>
+  </entry>
+"""
+    fake = FakeOrbit({"/api/v1/opds": (feed_xml(entries), "application/atom+xml")})
+    cfg = LoreConfig(data_dir=tmp_path / "lib")
+    app = create_app(cfg, stages_factory=lambda c: [], clock=lambda: NOW,
+                     opds_settings=settings(),
+                     opds_transport=httpx.MockTransport(fake.handler),
+                     opds_resolve=public)
+    client = TestClient(app, base_url="http://127.0.0.1:8766")
+    listed = client.get("/api/opds/list").json()["entries"]
+    assert [(e["series"], e["series_index"]) for e in listed] == [
+        ("Robert Langdon", 2), ("Hizmetci", 2.5), ("Bill Hodges", None), (None, None)]
+    assert isinstance(listed[0]["series_index"], int)
+
+
 def test_import_preserves_bytes_and_md5(local):
     client, cfg, _, original = local
     r = client.post("/api/opds/add", json={"href": CATALOG + "/download/1.epub", "world": "Orbit"})

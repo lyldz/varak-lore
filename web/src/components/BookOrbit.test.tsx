@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Book } from "../types";
 import { AddBookDialog } from "./AddBookDialog";
@@ -386,4 +386,133 @@ test("file upload stays available beside the BookOrbit tab", async () => {
   await userEvent.click(screen.getByRole("tab", { name: CLASSICS.tabFile }));
   expect(screen.getByRole("button", { name: /EPUB veya PDF dosyasını buraya bırak/ })).toBeInTheDocument();
   expect(screen.getByText(UPLOAD.limits)).toBeInTheDocument();
+});
+
+const orbitBook = (id: string, title: string, series: string | null, series_index: number | null) => ({
+  id, title, authors: ["Dan Brown"], kind: "book" as const,
+  href: `https://books.test/api/v1/opds/download/${id}.epub`,
+  download: `https://books.test/api/v1/opds/download/${id}.epub`,
+  series, series_index,
+});
+
+test("the series view sorts by series_index and shows #1/#2/#2.5 badges with no empty badge", async () => {
+  const b25 = orbitBook("b25", "Hizmetci 2.5", "Hizmetci", 2.5);
+  const bNone = orbitBook("bnone", "Asla Geri Adım Atma", "Bill Hodges", null);
+  const b3 = orbitBook("b3", "Kayıp Sembol", "Robert Langdon", 3);
+  const b1 = orbitBook("b1", "Melekler ve Şeytanlar", "Robert Langdon", 1);
+  const b2 = orbitBook("b2", "Da Vinci Şifresi", "Robert Langdon", 2);
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    const href = p.get("href");
+    if (href === seriesFolder.href) return { body: feed([seriesEntry]) };
+    if (href === seriesEntry.href) return { body: feed([b25, bNone, b3, b1, b2]) };
+    if (href) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  const shelfBook = { id: "shelf", title: b2.title, author: "Dan Brown", status: "graphed",
+    chunk_count: 10, entity_count: 5 } satisfies Book;
+  await open({ books: [shelfBook] });
+  await userEvent.click(screen.getByRole("tab", { name: OPDS.seriesTab }));
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.openSeriesLabel("Robert Langdon") }));
+  expect(await screen.findByText(b25.title)).toBeInTheDocument();
+  const list = screen.getByRole("list", { name: OPDS.tab });
+  const items = within(list).getAllByRole("listitem");
+  expect(items.map((li) => li.querySelector("strong")?.textContent)).toEqual([
+    b1.title, b2.title, b25.title, b3.title, bNone.title,
+  ]);
+  expect(within(items[0]).getByText("#1")).toHaveClass("opds-order");
+  expect(within(items[1]).getByText("#2")).toHaveClass("opds-order");
+  expect(within(items[2]).getByText("#2.5")).toHaveClass("opds-order");
+  expect(within(items[3]).getByText("#3")).toHaveClass("opds-order");
+  expect(items[4].querySelector(".opds-order")).toBeNull();
+  expect(within(list).getByText(OPDS.inLibrary)).toBeInTheDocument();
+});
+
+test("search and folder views show the series tag in the meta line", async () => {
+  const numbered = orbitBook("s2", "Da Vinci Şifresi", "Robert Langdon", 2);
+  const unnumbered = orbitBook("s3", "Asla Geri Adım Atma", "Bill Hodges", null);
+  const plain = { id: "s4", title: "The Orbit", authors: ["An Author"], kind: "book" as const,
+    href: "https://books.test/api/v1/opds/download/4.epub",
+    download: "https://books.test/api/v1/opds/download/4.epub" };
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    if (p.get("q")) return { body: feed([numbered, unnumbered, plain]) };
+    if (p.get("href")) return { body: feed([book]) };
+    return { body: feed([numbered, unnumbered, plain, seriesFolder]) };
+  };
+  await open();
+  expect(await screen.findByText("Robert Langdon #2")).toBeInTheDocument();
+  expect(screen.getByText("Bill Hodges")).toBeInTheDocument();
+  expect(screen.queryByText("#2")).toBeNull();
+  const list = screen.getByRole("list", { name: OPDS.tab });
+  expect(within(list).getByText("Robert Langdon #2")).toHaveClass("opds-series-meta");
+  expect(within(list).getByText("Bill Hodges")).toHaveClass("opds-series-meta");
+
+  const input = screen.getByRole("searchbox", { name: OPDS.searchLabel });
+  typeInto(input, "langdon");
+  await userEvent.type(input, "{Enter}");
+  await waitFor(() => expect(calls.some((c) => params(c.url).get("q") === "langdon")).toBe(true));
+  expect(await screen.findByText("Robert Langdon #2")).toBeInTheDocument();
+  expect(screen.getByText("Bill Hodges")).toBeInTheDocument();
+  expect(screen.queryByText("#2")).toBeNull();
+});
+
+test("books loaded with Daha fazla yükle join the series order and keep the LORE'da badge", async () => {
+  const nextPage = "https://books.test/api/v1/opds/catalog?seriesId=9&page=2";
+  const b1 = orbitBook("m1", "Melekler ve Şeytanlar", "Robert Langdon", 1);
+  const b2 = orbitBook("m2", "Da Vinci Şifresi", "Robert Langdon", 2);
+  const b25 = orbitBook("m25", "Hizmetci 2.5", "Hizmetci", 2.5);
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    const href = p.get("href");
+    if (href === seriesFolder.href) return { body: feed([seriesEntry]) };
+    if (href === seriesEntry.href) return { body: { title: "Robert Langdon", entries: [b25, b2], next: nextPage } };
+    if (href === nextPage) return { body: { title: "Robert Langdon", entries: [b1], next: null } };
+    if (href) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  const shelfBook = { id: "shelf", title: b2.title, author: "Dan Brown", status: "graphed",
+    chunk_count: 10, entity_count: 5 } satisfies Book;
+  await open({ books: [shelfBook] });
+  await userEvent.click(screen.getByRole("tab", { name: OPDS.seriesTab }));
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.openSeriesLabel("Robert Langdon") }));
+  expect(await screen.findByText(b25.title)).toBeInTheDocument();
+  let list = screen.getByRole("list", { name: OPDS.tab });
+  expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent))
+    .toEqual([b2.title, b25.title]);
+  expect(within(list).getByText(OPDS.inLibrary)).toBeInTheDocument();
+
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.loadMore }));
+  expect(await screen.findByText(b1.title)).toBeInTheDocument();
+  list = screen.getByRole("list", { name: OPDS.tab });
+  const items = within(list).getAllByRole("listitem");
+  expect(items.map((li) => li.querySelector("strong")?.textContent)).toEqual([
+    b1.title, b2.title, b25.title,
+  ]);
+  expect(within(items[0]).getByText("#1")).toBeInTheDocument();
+  expect(within(items[1]).getByText("#2")).toBeInTheDocument();
+  expect(within(items[2]).getByText("#2.5")).toBeInTheDocument();
+  expect(within(list).getByText(OPDS.inLibrary)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: OPDS.loadMore })).toBeNull();
+});
+
+test("the world shortcut opens its series in series-index order", async () => {
+  const b3 = orbitBook("w3", "Kayıp Sembol", "Robert Langdon", 3);
+  const b1 = orbitBook("w1", "Melekler ve Şeytanlar", "Robert Langdon", 1);
+  const b2 = orbitBook("w2", "Da Vinci Şifresi", "Robert Langdon", 2);
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    const href = p.get("href");
+    if (href === seriesFolder.href) return { body: feed([seriesEntry]) };
+    if (href === seriesEntry.href) return { body: feed([b3, b1, b2]) };
+    if (href) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  await open();
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: OPDS.worldLabel }), "2");
+  await userEvent.click(screen.getByRole("button", { name: "BookOrbit'te Robert Langdon kitaplarını göster" }));
+  expect(await screen.findByText(b1.title)).toBeInTheDocument();
+  const list = screen.getByRole("list", { name: OPDS.tab });
+  expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("strong")?.textContent))
+    .toEqual([b1.title, b2.title, b3.title]);
 });

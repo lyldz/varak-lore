@@ -56,8 +56,12 @@ def _entry_out(entry) -> dict:
     nav = entry.nav_href
     kind = "book" if download else "nav"
     href = download or nav or ""
+    series_index = entry.series_index
+    if isinstance(series_index, float) and series_index.is_integer():
+        series_index = int(series_index)
     return {"id": entry.id, "title": entry.title, "authors": entry.authors,
-            "kind": kind, "href": href, "download": download}
+            "kind": kind, "href": href, "download": download,
+            "series": entry.series, "series_index": series_index}
 
 
 def _suitable_epub(content_type: str, filename: str, href: str) -> bool:

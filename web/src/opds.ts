@@ -50,3 +50,40 @@ export const isInLibrary = (title: string, keys: Set<string>): boolean => {
   const key = foldTr(title);
   return key.length > 0 && keys.has(key);
 };
+
+// Whole series numbers stay whole ("#1", never "#1.0"); decimals keep their point ("#2.5").
+export function formatSeriesIndex(index: number | null | undefined): string {
+  if (index == null || !Number.isFinite(index)) return "";
+  return String(index);
+}
+
+// The small badge in the series view: "#1", "#2.5", or "" when the book has no number.
+export function formatSeriesOrder(index: number | null | undefined): string {
+  const number = formatSeriesIndex(index);
+  return number ? `#${number}` : "";
+}
+
+// The meta tag in search/folders: "Robert Langdon #2", or just "Bill Hodges" without a number.
+export function formatSeriesTag(series: string | null | undefined, index: number | null | undefined): string {
+  const name = (series ?? "").trim();
+  if (!name) return "";
+  const number = formatSeriesIndex(index);
+  return number ? `${name} #${number}` : name;
+}
+
+// Series books in reading order: numbered ascending, unnumbered last, ties keep their original order.
+export function sortSeriesEntries(entries: OpdsEntry[]): OpdsEntry[] {
+  const indexOf = (entry: OpdsEntry): number | null => {
+    const value = entry.series_index;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  return entries
+    .map((entry, position) => ({ entry, position, index: indexOf(entry) }))
+    .sort((a, b) => {
+      if (a.index === null && b.index === null) return a.position - b.position;
+      if (a.index === null) return 1;
+      if (b.index === null) return -1;
+      return a.index - b.index || a.position - b.position;
+    })
+    .map(({ entry }) => entry);
+}
