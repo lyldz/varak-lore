@@ -66,18 +66,23 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
   };
 
   const loadRoot = (): Promise<OpdsList | ApiError> => {
+    if (rootData.current) return Promise.resolve(rootData.current);
     if (rootPromise.current) return rootPromise.current;
+    const mine = ++foldersSeq.current;
     const p = (async () => {
-      const mine = ++foldersSeq.current;
       const r = await api.listOpds("", "");
-      if (mine !== foldersSeq.current || !alive.current) return r;
+      rootPromise.current = null;
+      if (!alive.current) return r;
       if (isError(r)) {
-        setFolders(null);
-        setFoldersNote(errorNote(r));
-        rootPromise.current = null;
+        if (mine === foldersSeq.current) {
+          setFolders(null);
+          setFoldersNote(errorNote(r));
+        }
         return r;
       }
-      applyRoot(r);
+      // Cache even a stale answer: returning to the root later can apply it at once.
+      rootData.current = r;
+      if (mine === foldersSeq.current) applyRoot(r);
       return r;
     })();
     rootPromise.current = p;
@@ -101,15 +106,32 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
   };
 
   const showRoot = () => {
+    const mine = ++foldersSeq.current;
     setFolderHref("");
     setFailure(null);
     if (rootData.current) {
       // Invalidate a folder request in flight: its late answer must not replace the cached root.
-      ++foldersSeq.current;
       applyRoot(rootData.current);
-    } else {
-      void loadRoot();
+      return;
     }
+    setFolders(null);
+    setFoldersNote(OPDS.loading);
+    const pending = rootPromise.current;
+    if (!pending) {
+      void loadRoot();
+      return;
+    }
+    // The first root request is still in flight: wait for it, then apply it only if this
+    // return to the root is still the latest navigation (a newer folder/root wins).
+    void pending.then((r) => {
+      if (!alive.current || mine !== foldersSeq.current) return;
+      if ("error" in r) {
+        setFolders(null);
+        setFoldersNote(errorNote(r));
+        return;
+      }
+      applyRoot(r);
+    });
   };
 
   const ensureSeries = (): Promise<OpdsEntry[] | null> => {

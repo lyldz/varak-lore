@@ -2,7 +2,8 @@ import type { Book, OpdsEntry, World } from "./types";
 
 // A comparison key for Turkish titles and world names: case-insensitive,
 // accent-insensitive and punctuation-insensitive ("ŞİFRE" -> "sifre",
-// "Sırların Sırrı" -> "sirlarin sirri").
+// "Sırların Sırrı" -> "sirlarin sirri"). Letters and numbers from other
+// scripts stay in the key ("Дюна" -> "дюна") instead of vanishing.
 export function foldTr(text: string): string {
   return text
     .replace(/İ/g, "i")
@@ -11,7 +12,7 @@ export function foldTr(text: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 

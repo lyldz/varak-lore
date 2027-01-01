@@ -8,6 +8,7 @@ import { typeInto } from "../testUtils";
 const worlds = [
   { id: 1, name: "Alpha Saga", books: [] },
   { id: 2, name: "Robert Langdon", books: [] },
+  { id: 3, name: "Дюна", books: [] },
 ];
 const book = { id: "urn:book:1", title: "The Orbit", authors: ["An Author"], kind: "book" as const,
   href: "https://books.test/api/v1/opds/download/1.epub",
@@ -140,6 +141,30 @@ test("books already in LORE carry the LORE'da badge", async () => {
   expect(screen.getByText(OPDS.inLibrary)).toBeInTheDocument();
 });
 
+test("non-Latin series match their world and show the LORE'da badge", async () => {
+  const duneSeries = { id: "series:42", title: "Дюна", authors: [], kind: "nav" as const,
+    href: "https://books.test/api/v1/opds/catalog?seriesId=42", download: null };
+  const duneBook = { id: "urn:book:42", title: "Дюна", authors: ["Фрэнк Герберт"], kind: "book" as const,
+    href: "https://books.test/api/v1/opds/download/42.epub",
+    download: "https://books.test/api/v1/opds/download/42.epub" };
+  const shelfBook = { id: "b-dune", title: "Дюна", author: "Фрэнк Герберт", status: "graphed",
+    chunk_count: 10, entity_count: 5 } satisfies Book;
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    if (p.get("href") === seriesFolder.href) return { body: feed([duneSeries]) };
+    if (p.get("href") === duneSeries.href) return { body: feed([duneBook]) };
+    if (p.get("href")) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  await open({ books: [shelfBook] });
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: OPDS.worldLabel }), "3");
+  await userEvent.click(screen.getByRole("button", { name: "BookOrbit'te Дюна kitaplarını göster" }));
+  expect(await screen.findByRole("button", { name: OPDS.addLabel("Дюна") })).toBeInTheDocument();
+  expect(calls.some((c) => params(c.url).get("href") === duneSeries.href)).toBe(true);
+  expect(calls.some((c) => params(c.url).has("q") && params(c.url).get("q"))).toBe(false);
+  expect(screen.getByText(OPDS.inLibrary)).toBeInTheDocument();
+});
+
 test("search asks the OPDS list, works on Enter, and has a clear button when filled", async () => {
   await open();
   routes["/api/opds/list"] = (url) => url.includes("q=zzz")
@@ -191,6 +216,67 @@ test("returning to the cached root while a folder request is pending ignores the
   expect(screen.queryByText(folderBook.title)).toBeNull();
   expect(screen.getByText(book.title)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: OPDS.back })).toBeNull();
+});
+
+test("returning to the root waits for the first root request after opening a folder from search", async () => {
+  let releaseRoot: (r: Reply) => void = () => {};
+  const pendingRoot = new Promise<Reply>((resolve) => { releaseRoot = resolve; });
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    if (!p.get("href") && !p.get("q")) return pendingRoot;
+    if (p.get("q")) return { body: feed([folderEntry]) };
+    if (p.get("href") === folderEntry.href) return { body: feed([folderBook]) };
+    if (p.get("href")) return { body: feed([book]) };
+    return { body: feed([book]) };
+  };
+  await open();
+  const input = screen.getByRole("searchbox", { name: OPDS.searchLabel });
+  typeInto(input, "all");
+  await userEvent.type(input, "{Enter}");
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.openLabel(folderEntry.title) }));
+  expect(await screen.findByText(folderBook.title)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: OPDS.back })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: OPDS.back }));
+  expect(screen.queryByText(folderBook.title)).toBeNull();
+  await act(async () => {
+    releaseRoot({ body: feed([book, folderEntry, seriesFolder]) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(await screen.findByText(book.title)).toBeInTheDocument();
+  expect(screen.queryByText(folderBook.title)).toBeNull();
+  expect(screen.queryByRole("button", { name: OPDS.back })).toBeNull();
+});
+
+test("a failed first root request is cleared so returning to the root can retry it", async () => {
+  let releaseRoot: (r: Reply) => void = () => {};
+  const pendingRoot = new Promise<Reply>((resolve) => { releaseRoot = resolve; });
+  let rootCalls = 0;
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    if (!p.get("href") && !p.get("q")) {
+      rootCalls += 1;
+      return rootCalls === 1 ? pendingRoot : { body: feed([book, folderEntry]) };
+    }
+    if (p.get("q")) return { body: feed([folderEntry]) };
+    if (p.get("href") === folderEntry.href) return { body: feed([folderBook]) };
+    if (p.get("href")) return { body: feed([book]) };
+    return { body: feed([book]) };
+  };
+  await open();
+  const input = screen.getByRole("searchbox", { name: OPDS.searchLabel });
+  typeInto(input, "all");
+  await userEvent.type(input, "{Enter}");
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.openLabel(folderEntry.title) }));
+  expect(await screen.findByText(folderBook.title)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: OPDS.back }));
+  await act(async () => {
+    releaseRoot({ status: 502, body: { error: { code: "opds_unavailable", message: "" } } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(await screen.findByText(OPDS.failed)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: OPDS.foldersTab }));
+  expect(await screen.findByText(book.title)).toBeInTheDocument();
+  expect(rootCalls).toBe(2);
 });
 
 test("the series list follows every next page, stops on a loop, and matches series from later pages", async () => {
