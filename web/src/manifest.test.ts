@@ -1,9 +1,9 @@
 // @ts-expect-error -- node built-ins have no types in this project
 import { readFileSync } from "node:fs";
 
-test("the PWA manifest is Turkish, standalone, and uses the existing icons", () => {
+test("the PWA manifest is Turkish, fullscreen, and uses the existing icons", () => {
   const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
-  expect(manifest.display).toBe("standalone");
+  expect(manifest.display).toBe("fullscreen");
   expect(manifest.lang).toBe("tr");
   expect(manifest.name).toMatch(/[A-Za-zÇĞİÖŞÜçğıöşü]/);
   expect(manifest.short_name).toBeTruthy();
@@ -18,6 +18,10 @@ test("index.html links the manifest and theme colour", () => {
   expect(html).toContain('href="/manifest.webmanifest"');
   expect(html).toContain('name="theme-color"');
   expect(html).toContain('content="#1E5AA0"');
+  expect(html).toContain('name="mobile-web-app-capable" content="yes"');
+  expect(html).toContain('name="apple-mobile-web-app-capable" content="yes"');
+  expect(html).toContain('name="apple-mobile-web-app-status-bar-style" content="black-translucent"');
+  expect(html).toContain("viewport-fit=cover");
   expect(html).not.toContain("serviceWorker");
   expect(html).not.toContain("service-worker");
 });

@@ -468,3 +468,57 @@ describe("headingAt", () => {
     expect(headingAt(p("Chapter 3"), 0, "The Real Title")).toEqual({ title: "The Real Title", skip: 0 });
   });
 });
+
+describe("Tam ekran", () => {
+  beforeEach(() => localStorage.setItem("lore.reader.text", JSON.stringify({ mode: "scroll" })));
+  afterEach(() => {
+    delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+    delete (document as unknown as { fullscreenElement?: Element | null }).fullscreenElement;
+    delete (document as unknown as { exitFullscreen?: () => Promise<void> }).exitFullscreen;
+    delete (document.documentElement as unknown as { requestFullscreen?: () => Promise<void> }).requestFullscreen;
+  });
+  const api = (supported = true) => {
+    let element: Element | null = null;
+    const request = vi.fn().mockImplementation(() => { element = document.documentElement; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); });
+    const exit = vi.fn().mockImplementation(() => { element = null; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); });
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: supported });
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
+    Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: request });
+    return { request, exit };
+  };
+
+  it("toggles fullscreen from the reader controls and follows fullscreenchange", async () => {
+    const { request, exit } = api();
+    open();
+    await screen.findByText("First block of 1.");
+    const enter = screen.getByRole("button", { name: "Tam ekran" });
+    expect(enter).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(enter);
+    expect(request).toHaveBeenCalled();
+    const leave = await screen.findByRole("button", { name: "Tam ekrandan çık" });
+    expect(leave).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(leave);
+    expect(exit).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tam ekran" })).toHaveAttribute("aria-pressed", "false"));
+  });
+
+  it("is absent when the browser has no Fullscreen API", async () => {
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: false });
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: undefined });
+    open();
+    await screen.findByText("First block of 1.");
+    expect(screen.queryByRole("button", { name: /Tam ekran/ })).toBeNull();
+  });
+
+  it("swallows a refused fullscreen request", async () => {
+    api();
+    const request = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(document.documentElement, "requestFullscreen", { configurable: true, value: request });
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Tam ekran" }));
+    expect(request).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Tam ekran" })).toHaveAttribute("aria-pressed", "false");
+  });
+});
