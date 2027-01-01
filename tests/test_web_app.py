@@ -1,4 +1,6 @@
 """The read endpoints: thin pass-throughs to lore.mcp.tools."""
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,6 +87,28 @@ def test_building_while_running_serves_the_app_on_reload(config, tmp_path,
     r = client.get("/")
     assert r.status_code == 200 and "<title>built</title>" in r.text
     assert client.get("/assets/app.js").text == "console.log(1)"
+
+
+def test_pwa_manifest_and_fullscreen_meta_are_served(config, tmp_path,
+                                                     monkeypatch):
+    from lore.web import app as app_module
+    web = Path(__file__).resolve().parents[1] / "web"
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "manifest.webmanifest").write_bytes(
+        (web / "public" / "manifest.webmanifest").read_bytes())
+    (static / "index.html").write_bytes((web / "index.html").read_bytes())
+    monkeypatch.setattr(app_module, "STATIC", static)
+    client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.headers["content-type"].startswith("application/manifest+json")
+    assert manifest.json()["display"] == "fullscreen"
+    page = client.get("/")
+    assert page.status_code == 200
+    assert 'name="mobile-web-app-capable" content="yes"' in page.text
+    assert 'name="apple-mobile-web-app-capable" content="yes"' in page.text
+    assert "viewport-fit=cover" in page.text
 
 
 def test_entities_by_ids_endpoint(client):

@@ -122,6 +122,29 @@ function firstVisible(host: HTMLElement, pages: boolean): { el: HTMLElement; pos
 const fitsSpread = (width: number, w: Width, size: number) => width - 128 >= (2 * COLUMN_EM[w][1] + 4) * size;
 const stepOf = (clip: HTMLElement) => clip.clientWidth + (parseFloat(getComputedStyle(clip.firstElementChild ?? clip).columnGap) || 0);
 
+/** True fullscreen for the reader, with the toggle following `fullscreenchange`. Browsers without the Fullscreen
+ *  API (or with it turned off, as on older iOS Safari) get no button. */
+function useFullscreen() {
+  const [supported] = useState(() => typeof document !== "undefined"
+    && Boolean(document.fullscreenEnabled) && typeof document.documentElement.requestFullscreen === "function");
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (!supported) return;
+    const sync = () => setActive(Boolean(document.fullscreenElement));
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, [supported]);
+  const toggle = useCallback(() => {
+    if (!supported) return;
+    try {
+      const result = document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
+      void result?.catch(() => {});   // a refused request (gesture, policy) leaves the reader as it is
+    } catch { /* likewise when the browser throws instead of rejecting */ }
+  }, [supported]);
+  return { supported, active, toggle };
+}
+
 /** Read mode: the book as one continuous text. Scroll (the default) or Pages (columns, turned by key, tap or swipe); the
  *  next chapter flows in as the reader nears the end of this one. Contents and the book picker only jump. The place is
  *  remembered per book. Reading is never limited (it is the reader's own book): the spoiler limit of a book being read
@@ -149,6 +172,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   // Two-page spread: chapters (by seq) that get a blank column before them so they begin on a new spread.
   const [spacers, setSpacers] = useState<number[]>([]);
   const root = useRef<HTMLElement>(null);
+  const fullscreen = useFullscreen();
   const pickSource = useRef<"selection" | "click">("selection");
   const pending = useRef<Pending | null>(null);
   const anchor = useRef<{ key: string; pos: number } | null>(null);
@@ -601,6 +625,12 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
         {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} />}
       </div>
+      {fullscreen.supported && (
+        <button className="tbtn icon" type="button" aria-label={fullscreen.active ? READER.fullscreenExit : READER.fullscreen}
+          title={fullscreen.active ? READER.fullscreenExit : READER.fullscreen} aria-pressed={fullscreen.active} onClick={fullscreen.toggle}>
+          <Icon name={fullscreen.active ? "fullscreenExit" : "fullscreen"} size={18} />
+        </button>
+      )}
     </>
   );
   return (

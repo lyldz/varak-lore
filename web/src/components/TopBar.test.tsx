@@ -121,6 +121,12 @@ test("every icon in the bar has an explicit size", async () => {
   for (const s of svgs) { expect(s).toHaveAttribute("width"); expect(s).toHaveAttribute("height"); }
 });
 
+test("the header shows the app version from pyproject.toml", () => {
+  bar();
+  expect(screen.getByText("v1.1.0")).toBeInTheDocument();
+  expect(screen.getByLabelText("LORE sürüm 1.1.0")).toBeInTheDocument();
+});
+
 test("the world selector sits in the scope chip's popover: it lists each world and All worlds and reports a choice", async () => {
   const onWorldChange = vi.fn();
   bar({ onWorldChange, world: "2" });

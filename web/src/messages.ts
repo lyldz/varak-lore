@@ -1885,6 +1885,7 @@ export const SHELL = {
 export const READER = {
   region: "Okuyucu", contents: "İçindekiler", contentsHide: "İçindekileri gizle", bookLabel: "Kitap",
   textSettings: "Aa", textSettingsLabel: "Metin ayarları", fontSize: "Yazı boyutu", family: "Yazı tipi",
+  fullscreen: "Tam ekran", fullscreenExit: "Tam ekrandan çık",
   serif: "Serif", sans: "Sans", readingMode: "Okuma", spread: "İki sayfa yan yana (geniş ekranlar)", turnAnim: "Sayfa çevirme animasyonu", frontMatterEyebrow: "Ön kısım", scroll: "Kaydır", pages: "Sayfalar",
   frontMatter: "Ön kısım", backMatter: "Arka kısım", chapterEyebrow: (n: number) => `${n}. Bölüm`,
   statusPage: (page: number, pages: number) => `Sayfa ${page} / ${pages}`,
