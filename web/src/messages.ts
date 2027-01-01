@@ -546,6 +546,7 @@ export const OPDS = {
   loadingMore: "Yükleniyor\u2026",
   inLibrary: "LORE'da",
   inLibraryHint: "Bu kitap LORE kütüphanende zaten var",
+  seriesOrderHint: "Serideki sıra",
   worldLabel: "Kitabın ekleneceği LORE dünyası",
   worldPerBook: "Kitabın adıyla yeni bir dünya",
   worldHint: "Bu seçim yalnızca BookOrbit'ten eklenen kitabın LORE'daki hedef dünyasını belirler; BookOrbit aramasını filtrelemez. Seçili dünyanın kitaplarını görmek için aşağıdaki düğmeyi kullan.",

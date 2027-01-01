@@ -24,6 +24,8 @@ _ACQ_RELS = (
     "http://opds-spec.org/acquisition/buy",
     "http://opds-spec.org/acquisition/sample",
 )
+SERIES_SORT_REL = "http://opds-spec.org/sort/series"
+_SERIES_TITLE = re.compile(r"^(.*?)\s*#\s*(\d+(?:[.,]\d+)?)\s*$")
 
 
 class FeedRefused(ValueError):
@@ -44,6 +46,8 @@ class Entry:
     title: str
     authors: list[str] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)
+    series: str | None = None
+    series_index: int | float | None = None
 
     @property
     def epub_href(self) -> str | None:
@@ -121,6 +125,27 @@ def _links(parent: ElementTree.Element, base: str) -> list[Link]:
     return out
 
 
+def _is_series_sort_rel(rel: str) -> bool:
+    value = (rel or "").strip().lower().rstrip("/")
+    return value == SERIES_SORT_REL or value.endswith("/sort/series")
+
+
+def parse_series_title(title: str) -> tuple[str | None, int | float | None]:
+    """Split "Robert Langdon #2" into (series, index); an unnumbered title has index None."""
+    raw = " ".join((title or "").split())
+    if not raw:
+        return None, None
+    found = _SERIES_TITLE.match(raw)
+    if not found:
+        return raw, None
+    name = found.group(1).strip()
+    if not name:
+        return None, None
+    number = float(found.group(2).replace(",", "."))
+    index: int | float = int(number) if number.is_integer() else number
+    return name, index
+
+
 def parse_feed(data: bytes, base: str) -> Feed:
     root = parse_xml(data)
     if _local(root.tag) not in ("feed", "entry"):
@@ -157,7 +182,15 @@ def _entry(el: ElementTree.Element, base: str) -> Entry:
                     if who:
                         authors.append(who)
     links = _links(el, base)
-    return Entry(id=ident or title, title=title or ident, authors=authors, links=links)
+    series: str | None = None
+    series_index: int | float | None = None
+    for link in links:
+        if _is_series_sort_rel(link.rel) and link.title.strip():
+            series, series_index = parse_series_title(link.title)
+            if series is not None:
+                break
+    return Entry(id=ident or title, title=title or ident, authors=authors, links=links,
+                 series=series, series_index=series_index)
 
 
 def parse_opensearch(data: bytes, base: str) -> str | None:

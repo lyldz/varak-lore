@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, isError } from "../api";
 import { OPDS, UPLOAD, uploadError } from "../messages";
-import { isInLibrary, isSeriesEntry, libraryTitleKeys, matchSeries } from "../opds";
+import {
+  formatSeriesOrder, formatSeriesTag, isInLibrary, isSeriesEntry, libraryTitleKeys, matchSeries, sortSeriesEntries,
+} from "../opds";
 import type { Book, OpdsEntry, OpdsList, UploadError, UploadResult, World } from "../types";
 import { worldForTitle } from "./FreeClassics";
 
@@ -355,46 +357,54 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
   const q = query.trim();
   const searchActive = q.length > 0;
   const showSeriesList = !searchActive && view === "series" && !activeSeries;
+  const inSeriesView = !searchActive && view === "series" && activeSeries !== null;
+  const orderedSeriesBooks = useMemo(() => (seriesBooks ? sortSeriesEntries(seriesBooks) : null), [seriesBooks]);
   const shownEntries = searchActive ? searchEntries
-    : view === "series" ? (activeSeries ? seriesBooks : series) : folders;
+    : view === "series" ? (activeSeries ? orderedSeriesBooks : series) : folders;
   const shownNote = searchActive ? searchNote
     : view === "series" ? (activeSeries ? seriesBooksNote : seriesNote) : foldersNote;
   const showBack = !searchActive && ((view === "folders" && folderHref) || (view === "series" && activeSeries));
 
-  const renderEntries = (entries: OpdsEntry[]) => (
+  const renderEntries = (entries: OpdsEntry[], seriesView: boolean) => (
     <ul className="classics-results" aria-label={OPDS.tab}>
-      {entries.map((b) => (
-        <li key={b.id || b.href} className="classics-item">
-          <div className="classics-text">
-            <div className="opds-titleline">
-              <strong>{b.title}</strong>
-              {b.kind === "book" && isInLibrary(b.title, titleKeys) && (
-                <span className="opds-badge" title={OPDS.inLibraryHint}>{OPDS.inLibrary}</span>
+      {entries.map((b) => {
+        const order = seriesView ? formatSeriesOrder(b.series_index) : "";
+        const seriesMeta = seriesView ? "" : formatSeriesTag(b.series, b.series_index);
+        return (
+          <li key={b.id || b.href} className="classics-item">
+            <div className="classics-text">
+              <div className="opds-titleline">
+                {order && <span className="opds-order" title={OPDS.seriesOrderHint}>{order}</span>}
+                <strong>{b.title}</strong>
+                {b.kind === "book" && isInLibrary(b.title, titleKeys) && (
+                  <span className="opds-badge" title={OPDS.inLibraryHint}>{OPDS.inLibrary}</span>
+                )}
+              </div>
+              <span className="meta">{OPDS.byline(b.authors.length ? b.authors : [OPDS.unknownAuthor])}</span>
+              {seriesMeta && <span className="meta opds-series-meta">{seriesMeta}</span>}
+              {failure?.href === b.href && (
+                <span className="hint upload-error" role="alert">
+                  {uploadError(failure.error.error)}
+                  {failure.error.error.code === "already_added" && failure.error.book_id && (
+                    <> <button className="linkbtn" type="button" onClick={() => onOpenBook(failure.error.book_id!)}>{UPLOAD.openLibrary}</button></>
+                  )}
+                </span>
               )}
             </div>
-            <span className="meta">{OPDS.byline(b.authors.length ? b.authors : [OPDS.unknownAuthor])}</span>
-            {failure?.href === b.href && (
-              <span className="hint upload-error" role="alert">
-                {uploadError(failure.error.error)}
-                {failure.error.error.code === "already_added" && failure.error.book_id && (
-                  <> <button className="linkbtn" type="button" onClick={() => onOpenBook(failure.error.book_id!)}>{UPLOAD.openLibrary}</button></>
-                )}
-              </span>
+            {b.kind === "book" ? (
+              <button className="tbtn primary" type="button" disabled={adding !== null} aria-busy={adding === b.href}
+                aria-label={OPDS.addLabel(b.title)} onClick={() => add(b)}>
+                {adding === b.href ? OPDS.adding : OPDS.add}
+              </button>
+            ) : (
+              <button className="tbtn" type="button" disabled={adding !== null}
+                aria-label={OPDS.openLabel(b.title)} onClick={() => openNav(b)}>
+                {OPDS.open}
+              </button>
             )}
-          </div>
-          {b.kind === "book" ? (
-            <button className="tbtn primary" type="button" disabled={adding !== null} aria-busy={adding === b.href}
-              aria-label={OPDS.addLabel(b.title)} onClick={() => add(b)}>
-              {adding === b.href ? OPDS.adding : OPDS.add}
-            </button>
-          ) : (
-            <button className="tbtn" type="button" disabled={adding !== null}
-              aria-label={OPDS.openLabel(b.title)} onClick={() => openNav(b)}>
-              {OPDS.open}
-            </button>
-          )}
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 
@@ -463,7 +473,7 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
             ))}
           </ul>
         )}
-        {!showSeriesList && shownEntries && shownEntries.length > 0 && renderEntries(shownEntries)}
+        {!showSeriesList && shownEntries && shownEntries.length > 0 && renderEntries(shownEntries, inSeriesView)}
         {!searchActive && view === "series" && activeSeries && seriesBooks && seriesBooksNext && (
           <div className="opds-more">
             <button className="tbtn" type="button" disabled={seriesBooksMore} aria-busy={seriesBooksMore}
