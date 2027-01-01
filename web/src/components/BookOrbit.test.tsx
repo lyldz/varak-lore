@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Book } from "../types";
 import { AddBookDialog } from "./AddBookDialog";
@@ -19,11 +19,20 @@ const seriesEntry = { id: "series:9", title: "Robert Langdon", authors: [], kind
 const seriesBook = { id: "urn:book:9", title: "Da Vinci Şifresi", authors: ["Dan Brown"], kind: "book" as const,
   href: "https://books.test/api/v1/opds/download/9.epub",
   download: "https://books.test/api/v1/opds/download/9.epub" };
+const secondSeriesBook = { id: "urn:book:10", title: "Kayıp Sembol", authors: ["Dan Brown"], kind: "book" as const,
+  href: "https://books.test/api/v1/opds/download/10.epub",
+  download: "https://books.test/api/v1/opds/download/10.epub" };
+const folderEntry = { id: "urn:nav:all", title: "All Books", authors: [], kind: "nav" as const,
+  href: "https://books.test/api/v1/opds/catalog?view=all", download: null };
+const folderBook = { id: "urn:book:folder", title: "Folder Book", authors: ["A Writer"], kind: "book" as const,
+  href: "https://books.test/api/v1/opds/download/folder.epub",
+  download: "https://books.test/api/v1/opds/download/folder.epub" };
 const added = { book_id: "bk1", title: book.title, world: { id: 9, name: "The Orbit" }, filename: "The_Orbit.epub",
   processing: { state: "queued", job: 3 } };
 
 type Reply = { status?: number; body: unknown };
-let routes: Record<string, (url: string, init?: RequestInit) => Reply>;
+type Handler = (url: string, init?: RequestInit) => Reply | Promise<Reply>;
+let routes: Record<string, Handler>;
 const calls: { url: string; init?: RequestInit }[] = [];
 const feed = (entries: unknown[]) => ({ title: "BookOrbit", entries, next: null });
 const params = (url: string) => new URL(url, "http://localhost").searchParams;
@@ -46,7 +55,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     const path = url.split("?")[0];
-    const r = routes[path]?.(url, init) ?? { status: 404, body: { error: { code: "not_found", message: "" } } };
+    const r = await (routes[path]?.(url, init) ?? { status: 404, body: { error: { code: "not_found", message: "" } } });
     return new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: { "Content-Type": "application/json" } });
   }));
   document.cookie = "lore_csrf=tok123";
@@ -155,6 +164,135 @@ test("a list error is shown in Turkish", async () => {
   routes["/api/opds/list"] = () => ({ status: 502, body: { error: { code: "opds_unavailable", message: "" } } });
   await userEvent.click(screen.getByRole("tab", { name: OPDS.seriesTab }));
   expect(await screen.findByText(OPDS.failed)).toBeInTheDocument();
+});
+
+test("returning to the cached root while a folder request is pending ignores the late folder response", async () => {
+  let release: (r: Reply) => void = () => {};
+  const pendingFolder = new Promise<Reply>((resolve) => { release = resolve; });
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    if (p.get("href") === folderEntry.href) return pendingFolder;
+    if (p.get("href") === seriesFolder.href) return { body: feed([seriesEntry]) };
+    if (p.get("href") === seriesEntry.href) return { body: feed([seriesBook]) };
+    if (p.get("href")) return { body: feed([book]) };
+    return { body: feed([book, folderEntry, seriesFolder]) };
+  };
+  await open();
+  expect(await screen.findByText(book.title)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: OPDS.openLabel(folderEntry.title) }));
+  expect(await screen.findByRole("button", { name: OPDS.back })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: OPDS.back }));
+  expect(await screen.findByText(book.title)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: OPDS.back })).toBeNull();
+  await act(async () => {
+    release({ body: feed([folderBook]) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(screen.queryByText(folderBook.title)).toBeNull();
+  expect(screen.getByText(book.title)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: OPDS.back })).toBeNull();
+});
+
+test("the series list follows every next page, stops on a loop, and matches series from later pages", async () => {
+  const secondSeries = { id: "series:10", title: "Gizli Öğreti", authors: [], kind: "nav" as const,
+    href: "https://books.test/api/v1/opds/catalog?seriesId=10", download: null };
+  const thirdSeries = { id: "series:11", title: "Alpha Saga", authors: [], kind: "nav" as const,
+    href: "https://books.test/api/v1/opds/catalog?seriesId=11", download: null };
+  const page2 = "https://books.test/api/v1/opds/series?page=2";
+  const page3 = "https://books.test/api/v1/opds/series?page=3";
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    const href = p.get("href");
+    if (href === seriesFolder.href) return { body: { title: "Series", entries: [seriesEntry], next: page2 } };
+    if (href === page2) return { body: { title: "Series", entries: [secondSeries], next: page3 } };
+    if (href === page3) return { body: { title: "Series", entries: [thirdSeries], next: seriesFolder.href } };
+    if (href === thirdSeries.href) return { body: feed([seriesBook]) };
+    if (href) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  await open();
+  await userEvent.click(screen.getByRole("tab", { name: OPDS.seriesTab }));
+  expect(await screen.findByRole("button", { name: OPDS.openSeriesLabel("Gizli Öğreti") })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: OPDS.openSeriesLabel("Alpha Saga") })).toBeInTheDocument();
+  const pageCalls = () => calls
+    .map((c) => params(c.url).get("href"))
+    .filter((href) => href === seriesFolder.href || href === page2 || href === page3);
+  expect(pageCalls()).toEqual([seriesFolder.href, page2, page3]);
+
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: OPDS.worldLabel }), "1");
+  await userEvent.click(screen.getByRole("button", { name: "BookOrbit'te Alpha Saga kitaplarını göster" }));
+  expect(await screen.findByText(seriesBook.title)).toBeInTheDocument();
+  expect(calls.some((c) => params(c.url).get("href") === thirdSeries.href)).toBe(true);
+  expect(calls.some((c) => params(c.url).has("q") && params(c.url).get("q"))).toBe(false);
+});
+
+test("the series list stops at its safe page limit", async () => {
+  const page = (n: number) => `https://books.test/api/v1/opds/series?page=${n}`;
+  routes["/api/opds/list"] = (url) => {
+    const href = params(url).get("href");
+    if (href === seriesFolder.href) return { body: { title: "Series", entries: [seriesEntry], next: page(2) } };
+    const match = /[?&]page=(\d+)/.exec(href ?? "");
+    if (match) {
+      const n = Number(match[1]);
+      const entry = { id: `series:${n}`, title: `Series ${n}`, authors: [], kind: "nav" as const,
+        href: `https://books.test/api/v1/opds/catalog?seriesId=${n}`, download: null };
+      return { body: { title: "Series", entries: [entry], next: page(n + 1) } };
+    }
+    if (href) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  await open();
+  await userEvent.click(screen.getByRole("tab", { name: OPDS.seriesTab }));
+  expect(await screen.findByRole("button", { name: OPDS.openSeriesLabel("Series 50") })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: OPDS.openSeriesLabel("Series 51") })).toBeNull();
+  const pages = calls.map((c) => params(c.url).get("href"))
+    .filter((href) => href === seriesFolder.href || (href?.includes("/series?page=") ?? false));
+  expect(pages).toHaveLength(50);
+});
+
+test("a paged series loads more books through its next link", async () => {
+  const nextPage = "https://books.test/api/v1/opds/catalog?seriesId=9&page=2";
+  routes["/api/opds/list"] = (url) => {
+    const p = params(url);
+    const href = p.get("href");
+    if (href === seriesFolder.href) return { body: feed([seriesEntry]) };
+    if (href === seriesEntry.href) return { body: { title: "Robert Langdon", entries: [seriesBook], next: nextPage } };
+    if (href === nextPage) return { body: { title: "Robert Langdon", entries: [secondSeriesBook], next: null } };
+    if (href) return { body: feed([book]) };
+    return { body: feed([book, seriesFolder]) };
+  };
+  await open();
+  await userEvent.click(screen.getByRole("tab", { name: OPDS.seriesTab }));
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.openSeriesLabel("Robert Langdon") }));
+  expect(await screen.findByText(seriesBook.title)).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: OPDS.loadMore }));
+  expect(await screen.findByText(secondSeriesBook.title)).toBeInTheDocument();
+  expect(screen.getByText(seriesBook.title)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: OPDS.loadMore })).toBeNull();
+  expect(calls.some((c) => params(c.url).get("href") === nextPage)).toBe(true);
+});
+
+test("the view tabs use roving focus, arrow keys, and label the controlled tabpanel", async () => {
+  await open();
+  const seriesTab = screen.getByRole("tab", { name: OPDS.seriesTab });
+  const foldersTab = screen.getByRole("tab", { name: OPDS.foldersTab });
+  expect(foldersTab).toHaveAttribute("tabindex", "0");
+  expect(seriesTab).toHaveAttribute("tabindex", "-1");
+  expect(screen.getByRole("tabpanel", { name: OPDS.foldersTab })).toHaveAttribute("id", "opds-view");
+  expect(screen.getByRole("tabpanel", { name: OPDS.foldersTab })).toHaveAttribute("aria-labelledby", "opds-tab-folders");
+
+  foldersTab.focus();
+  fireEvent.keyDown(foldersTab, { key: "ArrowLeft" });
+  expect(seriesTab).toHaveAttribute("aria-selected", "true");
+  expect(seriesTab).toHaveAttribute("tabindex", "0");
+  expect(foldersTab).toHaveAttribute("tabindex", "-1");
+  expect(seriesTab).toHaveFocus();
+  expect(screen.getByRole("tabpanel", { name: OPDS.seriesTab })).toHaveAttribute("aria-labelledby", "opds-tab-series");
+
+  fireEvent.keyDown(seriesTab, { key: "ArrowRight" });
+  expect(foldersTab).toHaveAttribute("aria-selected", "true");
+  expect(foldersTab).toHaveFocus();
+  expect(screen.getByRole("tabpanel", { name: OPDS.foldersTab })).toHaveAttribute("aria-labelledby", "opds-tab-folders");
 });
 
 test("file upload stays available beside the BookOrbit tab", async () => {

@@ -7,7 +7,9 @@ import { worldForTitle } from "./FreeClassics";
 
 const PER_BOOK = "per-book";
 const DEBOUNCE_MS = 350;
+const MAX_SERIES_PAGES = 50;
 type View = "series" | "folders";
+const VIEWS: View[] = ["series", "folders"];
 type ApiError = { error: { code: string } };
 
 const errorNote = (r: ApiError) => r.error.code === "opds_unauthorized" ? OPDS.unauthorized : OPDS.failed;
@@ -33,6 +35,8 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
   const [activeSeries, setActiveSeries] = useState<OpdsEntry | null>(null);
   const [seriesBooks, setSeriesBooks] = useState<OpdsEntry[] | null>(null);
   const [seriesBooksNote, setSeriesBooksNote] = useState("");
+  const [seriesBooksNext, setSeriesBooksNext] = useState<string | null>(null);
+  const [seriesBooksMore, setSeriesBooksMore] = useState(false);
   // Üst arama: the catalogue search, independent of the open view.
   const [searchEntries, setSearchEntries] = useState<OpdsEntry[] | null>(null);
   const [searchNote, setSearchNote] = useState("");
@@ -50,6 +54,7 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
   const seriesPromise = useRef<Promise<OpdsEntry[] | null> | null>(null);
   const seriesSeq = useRef(0);
   const booksSeq = useRef(0);
+  const booksSeen = useRef<Set<string>>(new Set());
   const searchSeq = useRef(0);
   const lastSearch = useRef("");
   const skipDebounce = useRef<string | null>(null);
@@ -99,6 +104,8 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
     setFolderHref("");
     setFailure(null);
     if (rootData.current) {
+      // Invalidate a folder request in flight: its late answer must not replace the cached root.
+      ++foldersSeq.current;
       applyRoot(rootData.current);
     } else {
       void loadRoot();
@@ -126,17 +133,33 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
         setSeriesNote(OPDS.noSeries);
         return [];
       }
-      const r = await api.listOpds("", link.href);
-      if (mine !== seriesSeq.current || !alive.current) return null;
-      setSeriesLoading(false);
-      if (isError(r)) {
-        setSeriesNote(errorNote(r));
-        seriesPromise.current = null;
-        return null;
+      const all: OpdsEntry[] = [];
+      const seenUrls = new Set<string>();
+      const seenEntries = new Set<string>();
+      let nextHref: string | null = link.href;
+      for (let page = 0; nextHref && page < MAX_SERIES_PAGES; page++) {
+        if (seenUrls.has(nextHref)) break;
+        seenUrls.add(nextHref);
+        const r = await api.listOpds("", nextHref);
+        if (mine !== seriesSeq.current || !alive.current) return null;
+        if (isError(r)) {
+          setSeriesLoading(false);
+          setSeriesNote(errorNote(r));
+          seriesPromise.current = null;
+          return null;
+        }
+        for (const entry of r.entries) {
+          const key = entry.id || entry.href;
+          if (seenEntries.has(key)) continue;
+          seenEntries.add(key);
+          all.push(entry);
+        }
+        nextHref = r.next && !seenUrls.has(r.next) ? r.next : null;
       }
-      setSeries(r.entries);
-      setSeriesNote(r.entries.length ? OPDS.seriesCount(r.entries.length) : OPDS.noSeries);
-      return r.entries;
+      setSeriesLoading(false);
+      setSeries(all);
+      setSeriesNote(all.length ? OPDS.seriesCount(all.length) : OPDS.noSeries);
+      return all;
     })();
     seriesPromise.current = p;
     return p;
@@ -147,6 +170,9 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
     setActiveSeries(picked);
     setSeriesBooks(null);
     setSeriesBooksNote(OPDS.loading);
+    setSeriesBooksNext(null);
+    setSeriesBooksMore(false);
+    booksSeen.current = new Set([picked.href]);
     setFailure(null);
     const r = await api.listOpds("", picked.href);
     if (mine !== booksSeq.current || !alive.current) return;
@@ -156,7 +182,30 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
       return;
     }
     setSeriesBooks(r.entries);
+    const next = r.next && !booksSeen.current.has(r.next) ? r.next : null;
+    if (next) booksSeen.current.add(next);
+    setSeriesBooksNext(next);
     setSeriesBooksNote(countNote(r.entries.length, OPDS.empty));
+  };
+
+  const loadMoreSeries = async () => {
+    if (!seriesBooksNext || seriesBooksMore) return;
+    const mine = booksSeq.current;
+    const pageUrl = seriesBooksNext;
+    setSeriesBooksMore(true);
+    const r = await api.listOpds("", pageUrl);
+    if (mine !== booksSeq.current || !alive.current) return;
+    setSeriesBooksMore(false);
+    if (isError(r)) {
+      setSeriesBooksNote(errorNote(r));
+      return;
+    }
+    const total = (seriesBooks?.length ?? 0) + r.entries.length;
+    setSeriesBooks((prev) => [...(prev ?? []), ...r.entries]);
+    const next = r.next && !booksSeen.current.has(r.next) ? r.next : null;
+    if (next) booksSeen.current.add(next);
+    setSeriesBooksNext(next);
+    setSeriesBooksNote(countNote(total, OPDS.empty));
   };
 
   const backToSeries = () => {
@@ -164,6 +213,9 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
     setActiveSeries(null);
     setSeriesBooks(null);
     setSeriesBooksNote("");
+    setSeriesBooksNext(null);
+    setSeriesBooksMore(false);
+    booksSeen.current = new Set();
     setFailure(null);
   };
 
@@ -221,6 +273,16 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
       setActiveSeries(null);
       showRoot();
     }
+  };
+
+  const moveView = (e: React.KeyboardEvent, i: number) => {
+    const next = e.key === "ArrowRight" ? (i + 1) % VIEWS.length
+      : e.key === "ArrowLeft" ? (i + VIEWS.length - 1) % VIEWS.length : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const target = VIEWS[next];
+    switchView(target);
+    document.getElementById(`opds-tab-${target}`)?.focus();
   };
 
   const openNav = (entry: OpdsEntry) => {
@@ -330,12 +392,15 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
         </div>
       </form>
       <div className="tabs opds-tabs" role="tablist" aria-label={OPDS.viewLabel}>
-        <button id="opds-tab-series" role="tab" type="button" aria-selected={view === "series"} aria-controls="opds-view"
-          onClick={() => switchView("series")}>{OPDS.seriesTab}</button>
-        <button id="opds-tab-folders" role="tab" type="button" aria-selected={view === "folders"} aria-controls="opds-view"
-          onClick={() => switchView("folders")}>{OPDS.foldersTab}</button>
+        {VIEWS.map((v, i) => (
+          <button key={v} id={`opds-tab-${v}`} role="tab" type="button" aria-selected={view === v}
+            aria-controls="opds-view" tabIndex={view === v ? 0 : -1}
+            onClick={() => switchView(v)} onKeyDown={(e) => moveView(e, i)}>
+            {v === "series" ? OPDS.seriesTab : OPDS.foldersTab}
+          </button>
+        ))}
       </div>
-      <div id="opds-view">
+      <div id="opds-view" role="tabpanel" aria-labelledby={`opds-tab-${view}`}>
         {showBack && (
           <div className="opds-head">
             {view === "series" && activeSeries ? (
@@ -377,6 +442,14 @@ export function BookOrbit({ worlds, books = [], onAdded, onOpenBook }:
           </ul>
         )}
         {!showSeriesList && shownEntries && shownEntries.length > 0 && renderEntries(shownEntries)}
+        {!searchActive && view === "series" && activeSeries && seriesBooks && seriesBooksNext && (
+          <div className="opds-more">
+            <button className="tbtn" type="button" disabled={seriesBooksMore} aria-busy={seriesBooksMore}
+              onClick={() => void loadMoreSeries()}>
+              {seriesBooksMore ? OPDS.loadingMore : OPDS.loadMore}
+            </button>
+          </div>
+        )}
       </div>
       <p className="hint">{OPDS.note}</p>
     </div>

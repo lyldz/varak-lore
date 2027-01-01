@@ -542,6 +542,8 @@ export const OPDS = {
   seriesBack: "← Geri",
   results: (n: number) => `${n} kayıt`,
   seriesCount: (n: number) => `${n} seri`,
+  loadMore: "Daha fazla yükle",
+  loadingMore: "Yükleniyor\u2026",
   inLibrary: "LORE'da",
   inLibraryHint: "Bu kitap LORE kütüphanende zaten var",
   worldLabel: "Kitabın ekleneceği LORE dünyası",
