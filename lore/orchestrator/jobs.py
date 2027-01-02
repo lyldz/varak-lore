@@ -48,6 +48,9 @@ class BookJob:
     retries: int = 0
     # "Start now" (from the UI): run outside the nightly processing window too.
     urgent: bool = False
+    # Automatic retries already granted for a provider output-limit stop at
+    # the current progress point (0 or 1); forward progress resets it.
+    output_limit_retries: int = 0
 
     @property
     def short_pause(self) -> bool:
@@ -61,7 +64,8 @@ class BookJob:
 
 
 _COLS = ("book_id, stage, state, done_items, total_items,"
-         " stopped_reason, resumable_at, updated_at, retries, urgent")
+         " stopped_reason, resumable_at, updated_at, retries, urgent,"
+         " output_limit_retries")
 
 
 def _aware(now: datetime | None) -> datetime:
@@ -83,7 +87,7 @@ def _from_iso(text: str | None) -> datetime | None:
 def _row(r: tuple) -> BookJob:
     return BookJob(r[0], r[1], r[2], int(r[3]), int(r[4]), r[5],
                    _from_iso(r[6]), _from_iso(r[7]), int(r[8] or 0),
-                   bool(r[9]))
+                   bool(r[9]), int(r[10] or 0))
 
 
 def get_job(conn: sqlite3.Connection, book_id: str) -> BookJob | None:
@@ -196,7 +200,8 @@ def stop_switch(conn: sqlite3.Connection, book_id: str, reason: str, *,
     for Continue, with a fresh run of short pauses ahead of it."""
     _write(conn, book_id,
            "UPDATE book_jobs SET state = 'idle', stopped_reason = ?,"
-           " resumable_at = NULL, retries = 0, updated_at = ? WHERE book_id = ?",
+           " resumable_at = NULL, retries = 0, output_limit_retries = 0,"
+           " updated_at = ? WHERE book_id = ?",
            (reason, _iso(_aware(now)), book_id))
 
 
@@ -274,25 +279,31 @@ def finish_stage(conn: sqlite3.Connection, book_id: str, next_stage: str, *,
     _write(conn, book_id,
            "UPDATE book_jobs SET stage = ?, state = ?, done_items = 0,"
            " total_items = 0, stopped_reason = NULL, resumable_at = NULL,"
+           " output_limit_retries = 0,"
            " updated_at = ? WHERE book_id = ?",
            (next_stage, RUNNING if keep_running else IDLE, _iso(_aware(now)), book_id))
 
 
 def stop_quota(conn: sqlite3.Connection, book_id: str, reason: str, *,
                now: datetime | None = None, resume_at: datetime | None = None,
-               retries: int = 0) -> None:
+               retries: int = 0, output_limit_retries: int | None = None) -> None:
     """Paused until `resume_at` (default: the daily reset), when LORE resumes
-    it on its own. `retries` > 0 marks a short pause (see BookJob.retries)."""
+    it on its own. `retries` > 0 marks a short pause (see BookJob.retries);
+    `output_limit_retries` records the output-limit retry guard when set."""
     moment = _aware(now)
     when = _aware(resume_at) if resume_at is not None else next_reset_utc(moment)
     _write(conn, book_id,
            "UPDATE book_jobs SET state = 'waiting_quota', stopped_reason = ?,"
-           " resumable_at = ?, retries = ?, updated_at = ? WHERE book_id = ?",
-           (reason, _iso(when), retries, _iso(moment), book_id))
+           " resumable_at = ?, retries = ?,"
+           " output_limit_retries = COALESCE(?, output_limit_retries),"
+           " updated_at = ? WHERE book_id = ?",
+           (reason, _iso(when), retries, output_limit_retries, _iso(moment),
+            book_id))
 
 
 def wait_window(conn: sqlite3.Connection, book_id: str, reason: str, *,
-                now: datetime | None = None, resume_at: datetime) -> None:
+                now: datetime | None = None, resume_at: datetime,
+                output_limit_retries: int | None = None) -> None:
     """Park a book until the nightly processing window opens at `resume_at`.
 
     Creates the row when the book was never started (stage `extract`), and
@@ -302,14 +313,16 @@ def wait_window(conn: sqlite3.Connection, book_id: str, reason: str, *,
     moment = _aware(now)
     _write(conn, book_id,
            "INSERT INTO book_jobs (book_id, stage, state, done_items, total_items,"
-           " stopped_reason, resumable_at, updated_at)"
-           " VALUES (?, 'extract', 'waiting_window', 0, 0, ?, ?, ?)"
+           " stopped_reason, resumable_at, updated_at, output_limit_retries)"
+           " VALUES (?, 'extract', 'waiting_window', 0, 0, ?, ?, ?, COALESCE(?, 0))"
            " ON CONFLICT(book_id) DO UPDATE SET state = 'waiting_window',"
            " stopped_reason = excluded.stopped_reason,"
            " resumable_at = excluded.resumable_at,"
-           " updated_at = excluded.updated_at"
+           " updated_at = excluded.updated_at,"
+           " output_limit_retries = COALESCE(?, book_jobs.output_limit_retries)"
            " WHERE book_jobs.state != 'done'",
-           (book_id, reason, _iso(_aware(resume_at)), _iso(moment)))
+           (book_id, reason, _iso(_aware(resume_at)), _iso(moment),
+            output_limit_retries, output_limit_retries))
 
 
 def set_resumable_at(conn: sqlite3.Connection, book_id: str,
@@ -364,7 +377,7 @@ def done(conn: sqlite3.Connection, book_id: str, *,
     _write(conn, book_id,
            "UPDATE book_jobs SET stage = 'ready', state = 'done',"
            " stopped_reason = NULL, resumable_at = NULL, move_world_id = NULL,"
-           " retries = 0, urgent = 0, updated_at = ?"
+           " retries = 0, urgent = 0, output_limit_retries = 0, updated_at = ?"
            " WHERE book_id = ?", (_iso(_aware(now)), book_id))
 
 
