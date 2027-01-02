@@ -72,3 +72,53 @@ def test_delete_position_and_an_unmigrated_library(conn):
     assert get_position(conn, wid) is None
     conn.execute("DROP TABLE reading_positions")
     assert get_position(conn, wid) is None and enabled_positions(conn) == {}
+
+
+def test_immediate_holds_writes_until_commit_and_rolls_back_on_error(tmp_path):
+    from datetime import datetime, timezone
+
+    from lore.db.sqlite import immediate
+    from lore.kosync import links
+
+    writer = open_db(tmp_path / "lore.db")
+    reader = open_db(tmp_path / "lore.db")
+    try:
+        wid = create_world(writer, "W")
+        add_book(writer, "b1", wid)
+        with immediate(writer):
+            links.mark_manual(writer, ["b1"], datetime(2027, 1, 2, tzinfo=timezone.utc),
+                              commit=False)
+            set_position(writer, ReadingPosition(wid, "b1", 2, (), True), commit=False)
+            assert writer.in_transaction
+            # Nothing is visible to another connection before the transaction ends.
+            assert get_position(reader, wid) is None
+            assert links.links(reader) == {}
+        assert not writer.in_transaction
+        assert get_position(reader, wid).chapter == 2
+        assert links.links(reader)["b1"].manual_at
+        with pytest.raises(RuntimeError):
+            with immediate(writer):
+                set_position(writer, ReadingPosition(wid, "b1", 9, (), True), commit=False)
+                raise RuntimeError("boom")
+        assert not writer.in_transaction
+        assert get_position(reader, wid).chapter == 2
+    finally:
+        reader.close()
+        writer.close()
+
+
+def test_immediate_inside_an_open_transaction_keeps_its_boundaries(tmp_path):
+    from lore.db.sqlite import immediate
+
+    conn = open_db(tmp_path / "lore.db")
+    try:
+        wid = create_world(conn, "W")
+        add_book(conn, "b1", wid)
+        conn.execute("BEGIN IMMEDIATE")
+        with immediate(conn):
+            set_position(conn, ReadingPosition(wid, "b1", 2, (), True), commit=False)
+        assert conn.in_transaction  # not committed by the helper
+        conn.rollback()
+        assert get_position(conn, wid) is None
+    finally:
+        conn.close()

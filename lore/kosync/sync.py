@@ -89,6 +89,7 @@ def _apply(conn: sqlite3.Connection, book_id: str, goal: mapping.Target,
            remote_ts: int | None, link: link_store.Link) -> tuple[bool, str, int]:
     """Move the book's position to `goal` under the never-backwards rule.
     (moved, state, chapter)."""
+    from lore.db.sqlite import immediate
     from lore.ingest.registry import book_rows
     from lore.query import visible
     from lore.reading_position import get_position, progress_position, set_position
@@ -97,7 +98,11 @@ def _apply(conn: sqlite3.Connection, book_id: str, goal: mapping.Target,
     world = world_of(conn, book_id)
     if world is None:
         return False, goal.state, goal.chapter
-    with _apply_lock:
+    with _apply_lock, immediate(conn):
+        # The pass read this row before its HTTP request; the reader may have
+        # set the book by hand since (another process, another thread). Re-read
+        # under the write lock and before checking `manual_at`.
+        link = link_store.links(conn).get(book_id, link)
         world_books = books_in(conn, world.id)
         infos = book_rows(conn)
         stored = get_position(conn, world.id)
@@ -123,7 +128,7 @@ def _apply(conn: sqlite3.Connection, book_id: str, goal: mapping.Target,
                 return False, current.state, current.chapter
         new, _filled = visible.change_progress(world_books, progress, infos, book_id,
                                                goal.state, goal.chapter)
-        set_position(conn, progress_position(world.id, new))
+        set_position(conn, progress_position(world.id, new), commit=False)
     return True, goal.state, goal.chapter
 
 
