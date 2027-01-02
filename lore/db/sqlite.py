@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 MIGRATIONS: list[tuple[int, list[str]]] = [
@@ -499,3 +500,25 @@ def open_db(path: Path) -> sqlite3.Connection:
 def schema_version(conn: sqlite3.Connection) -> int:
     row = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()
     return row[0] or 0
+
+
+@contextmanager
+def immediate(conn: sqlite3.Connection):
+    """One `BEGIN IMMEDIATE` transaction: take the write lock before the first
+    read so a read-check-write in this process cannot interleave with another
+    one (another thread or another process) between them. Commits on success,
+    rolls back on error. Inside an already open transaction it keeps the
+    caller's boundaries instead of committing or starting a nested one."""
+    if conn.in_transaction:
+        yield
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except BaseException:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
+    else:
+        if conn.in_transaction:
+            conn.commit()

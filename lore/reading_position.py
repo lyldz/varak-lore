@@ -131,22 +131,28 @@ def enabled_positions(conn: sqlite3.Connection) -> dict[int, ReadingPosition]:
     return out
 
 
-def set_position(conn: sqlite3.Connection, position: ReadingPosition) -> ReadingPosition:
-    """Store the world's position, replacing any earlier one."""
+def set_position(conn: sqlite3.Connection, position: ReadingPosition, *,
+                 commit: bool = True) -> ReadingPosition:
+    """Store the world's position, replacing any earlier one. `commit=False`
+    writes inside the caller's transaction (lore.db.sqlite.immediate)."""
     read = sorted({b for b in position.read_books if b})
     progress = position.progress
     enabled = progress.limits() if progress is not None else position.enabled
-    with conn:
-        conn.execute(
-            "INSERT INTO reading_positions (world_id, book_id, chapter, read_books,"
-            " enabled, progress, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))"
-            " ON CONFLICT(world_id) DO UPDATE SET book_id = excluded.book_id,"
-            " chapter = excluded.chapter, read_books = excluded.read_books,"
-            " enabled = excluded.enabled, progress = excluded.progress,"
-            " updated_at = excluded.updated_at",
-            (position.world_id, position.book_id, max(0, int(position.chapter)),
-             json.dumps(read), 1 if enabled else 0,
-             progress.to_json() if progress is not None else None))
+    sql = (
+        "INSERT INTO reading_positions (world_id, book_id, chapter, read_books,"
+        " enabled, progress, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))"
+        " ON CONFLICT(world_id) DO UPDATE SET book_id = excluded.book_id,"
+        " chapter = excluded.chapter, read_books = excluded.read_books,"
+        " enabled = excluded.enabled, progress = excluded.progress,"
+        " updated_at = excluded.updated_at",
+        (position.world_id, position.book_id, max(0, int(position.chapter)),
+         json.dumps(read), 1 if enabled else 0,
+         progress.to_json() if progress is not None else None))
+    if commit:
+        with conn:
+            conn.execute(*sql)
+    else:
+        conn.execute(*sql)
     stored = get_position(conn, position.world_id)
     assert stored is not None
     return stored

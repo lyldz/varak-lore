@@ -147,18 +147,23 @@ def record(conn: sqlite3.Connection, book_id: str, status: str, now: datetime, *
                          (stamp, book_id))
 
 
-def mark_manual(conn: sqlite3.Connection, book_ids: Iterable[str], now: datetime) -> None:
+def mark_manual(conn: sqlite3.Connection, book_ids: Iterable[str], now: datetime, *,
+                commit: bool = True) -> None:
     """The reader set these books' progress in LORE: a sync then never takes
-    them back to an older device position (lore.kosync.sync)."""
+    them back to an older device position (lore.kosync.sync). `commit=False`
+    writes inside the caller's transaction (lore.db.sqlite.immediate)."""
     ids = [b for b in dict.fromkeys(book_ids) if b]
     if not ids:
         return
+    rows = [(b, _iso(now)) for b in ids]
+    sql = ("INSERT INTO book_kosync (book_id, manual_at) VALUES (?, ?)"
+           " ON CONFLICT(book_id) DO UPDATE SET manual_at = excluded.manual_at")
     try:
-        with conn:
-            conn.executemany(
-                "INSERT INTO book_kosync (book_id, manual_at) VALUES (?, ?)"
-                " ON CONFLICT(book_id) DO UPDATE SET manual_at = excluded.manual_at",
-                [(b, _iso(now)) for b in ids])
+        if commit:
+            with conn:
+                conn.executemany(sql, rows)
+        else:
+            conn.executemany(sql, rows)
     except sqlite3.Error:
         pass
 

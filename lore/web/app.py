@@ -48,7 +48,7 @@ from lore.central.history import ensure_user
 from lore.central.models import KIND_MOVE, KIND_PROCESS
 from lore import sample, tracing
 from lore.config import LoreConfig, with_saved_llm
-from lore.db.sqlite import open_db
+from lore.db.sqlite import immediate, open_db
 from lore.ingest import cover
 from lore.ingest.registry import book_rows, list_books, story_chapters
 from lore.mcp import tools
@@ -830,31 +830,37 @@ def create_app(config: LoreConfig, *, host: str = "127.0.0.1", port: int = 8766,
                 "SELECT book_id, MAX(chapter_seq) FROM chunks GROUP BY book_id").fetchall())
             story = {b: story_chapters(conn, b) for b in rows}
             infos = book_rows(conn)
-            stored = get_position(conn, found.id)
-            progress = _progress_of(stored, rows, infos)
             filled: dict[str, str] = {}
             if body is not None:
-                bad = _invalid_position(body, rows, chapters)
-                if bad:
-                    return _api_error(400, "invalid_position", bad)
-                if body.change is not None:
-                    change = body.change
-                    chapter = change.chapter
-                    if chapter is None:  # the first story chapter
-                        chapter = story[change.book_id][0]["seq"] if story[change.book_id] else 0
-                    progress, filled = visible.change_progress(
-                        rows, progress, infos, change.book_id, change.state, chapter)
-                    # A sync never takes these back to an older device position.
-                    from lore.kosync.links import mark_manual
-                    mark_manual(conn, [change.book_id, *filled], now_utc())
-                else:
-                    progress = visible.legacy_progress(ReadingPosition(
-                        found.id, body.book_id, body.chapter,
-                        tuple(b for b in body.read_books if b != body.book_id), body.enabled),
-                        rows, infos)
-                    from lore.kosync.links import mark_manual
-                    mark_manual(conn, list(rows), now_utc())
-                set_position(conn, progress_position(found.id, progress))
+                from lore.kosync.links import mark_manual
+                # Read the stored position, check, mark and write as one
+                # transaction, so a sync applying another book cannot interleave.
+                with immediate(conn):
+                    stored = get_position(conn, found.id)
+                    progress = _progress_of(stored, rows, infos)
+                    bad = _invalid_position(body, rows, chapters)
+                    if bad:
+                        conn.rollback()
+                        return _api_error(400, "invalid_position", bad)
+                    if body.change is not None:
+                        change = body.change
+                        chapter = change.chapter
+                        if chapter is None:  # the first story chapter
+                            chapter = story[change.book_id][0]["seq"] if story[change.book_id] else 0
+                        progress, filled = visible.change_progress(
+                            rows, progress, infos, change.book_id, change.state, chapter)
+                        # A sync never takes these back to an older device position.
+                        mark_manual(conn, [change.book_id, *filled], now_utc(), commit=False)
+                    else:
+                        progress = visible.legacy_progress(ReadingPosition(
+                            found.id, body.book_id, body.chapter,
+                            tuple(b for b in body.read_books if b != body.book_id), body.enabled),
+                            rows, infos)
+                        mark_manual(conn, list(rows), now_utc(), commit=False)
+                    set_position(conn, progress_position(found.id, progress), commit=False)
+            else:
+                stored = get_position(conn, found.id)
+                progress = _progress_of(stored, rows, infos)
             from lore.web.kosync import book_statuses
             synced = book_statuses(conn, owner is not None and kosync_configured(owner))
         finally:
