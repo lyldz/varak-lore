@@ -9,6 +9,18 @@ describe("estimated page numbers", () => {
     expect(bookPage(order, 2, 0.5, 1000)).toEqual({ page: 7, pages: 10 });
     expect(bookPage(order, 3, 0.99, 1000)).toEqual({ page: 10, pages: 10 });
   });
+  it("keeps the page at the book's end within the page count", () => {
+    expect(bookPage(order, 3, 1, 1000)).toEqual({ page: 10, pages: 10 });
+    expect(bookPage([{ seq: 2, chars: 1 }], 2, 4 / 4, 1)).toEqual({ page: 1, pages: 1 });
+    expect(bookPage([{ seq: 0, chars: 0 }, { seq: 1, chars: 0 }, { seq: 2, chars: 1 }], 2, 4 / 4, 1)).toEqual({ page: 1, pages: 1 });
+  });
+  it("handles zero-character chapters at the start and end", () => {
+    const withLeadingZero = [{ seq: 0, chars: 0 }, { seq: 1, chars: 1000 }];
+    expect(bookPage(withLeadingZero, 0, 0, 1000)).toEqual({ page: 1, pages: 1 });
+    expect(bookPage(withLeadingZero, 1, 0, 1000)).toEqual({ page: 1, pages: 1 });
+    const withTrailingZero = [{ seq: 1, chars: 1000 }, { seq: 2, chars: 0 }];
+    expect(bookPage(withTrailingZero, 2, 1, 1000)).toEqual({ page: 1, pages: 1 });
+  });
   it("says nothing without sizes or for a chapter the book lacks", () => {
     expect(bookPage([{ seq: 1 }], 1, 0, 1000)).toBeNull();
     expect(bookPage(order, 9, 0, 1000)).toBeNull();
