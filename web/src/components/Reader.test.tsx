@@ -194,9 +194,15 @@ describe("Okuyucu", () => {
     expect(screen.getByRole("dialog", { name: "Metin ayarları" })).toBeInTheDocument();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog", { name: "Metin ayarları" })).toBeNull();
+    expect(document.activeElement).not.toBe(trigger);
     await userEvent.click(trigger);
+    const windowKey = vi.fn();
+    window.addEventListener("keydown", windowKey);
     await userEvent.keyboard("{Escape}");
+    window.removeEventListener("keydown", windowKey);
     expect(screen.queryByRole("dialog", { name: "Metin ayarları" })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(windowKey).not.toHaveBeenCalled();
   });
 
   it("says when a chapter cannot be opened, and tries again", async () => {
@@ -352,6 +358,25 @@ describe("Sayfalar", () => {
     await screen.findByText("First block of 1.");
     await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
     expect(screen.getByRole("checkbox", { name: /Sayfa çevirme animasyonu/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("resetting text settings clears the saved page-turn animation choice", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse"), addEventListener() {}, removeEventListener() {} }));
+    saveText({ ...DEFAULT_TEXT, mode: "pages", turnAnim: true });
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
+    const box = screen.getByRole("checkbox", { name: /Sayfa çevirme animasyonu/ });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    expect(loadText().turnAnim).toBe(false);
+    await userEvent.click(box);
+    expect(loadText().turnAnim).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    expect(loadText()).toEqual(DEFAULT_TEXT);
+    expect("turnAnim" in loadText()).toBe(false);
+    expect(localStorage.getItem(TEXT_KEY)).not.toContain("turnAnim");
     vi.unstubAllGlobals();
   });
 

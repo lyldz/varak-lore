@@ -765,7 +765,12 @@ function TextSettingsPanel({ text, canSpread, onChange, onClose, anchorRef }:
       if (!target || ref.current?.contains(target) || anchorRef.current?.contains(target)) return;
       onClose();
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+      anchorRef.current?.querySelector("button")?.focus();
+    };
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -828,7 +833,7 @@ function TextSettingsPanel({ text, canSpread, onChange, onClose, anchorRef }:
       </fieldset>
       {text.mode === "pages" && touch && <label className="aa-check"><input type="checkbox" checked={text.turnAnim ?? coarsePointer()} onChange={(e) => onChange({ turnAnim: e.target.checked })} />{READER.turnAnim}</label>}
       {text.mode === "pages" && canSpread && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
-      <button className="aa-reset" type="button" onClick={() => onChange(DEFAULT_TEXT)}>{READER.reset}</button>
+      <button className="aa-reset" type="button" onClick={() => onChange({ ...DEFAULT_TEXT, turnAnim: undefined })}>{READER.reset}</button>
     </div>
   );
   return createPortal(panel, document.body);
