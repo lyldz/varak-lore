@@ -12,9 +12,10 @@ export const estimateCharsPerPage = (width: number, height: number, size: number
 export function bookPage(order: Pick<Entry, "seq" | "chars">[], seq: number, frac: number, charsPerPage: number): { page: number; pages: number } | null {
   const total = order.reduce((n, e) => n + (e.chars ?? 0), 0);
   if (!total || charsPerPage <= 0) return null;
+  const pages = Math.ceil(total / charsPerPage);
   let before = 0;
   for (const e of order) {
-    if (e.seq === seq) return { page: Math.floor((before + frac * (e.chars ?? 0)) / charsPerPage) + 1, pages: Math.ceil(total / charsPerPage) };
+    if (e.seq === seq) return { page: Math.min(pages, Math.floor((before + frac * (e.chars ?? 0)) / charsPerPage) + 1), pages };
     before += e.chars ?? 0;
   }
   return null;
