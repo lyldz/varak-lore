@@ -98,12 +98,18 @@ def test_pwa_manifest_and_fullscreen_meta_are_served(config, tmp_path,
     (static / "manifest.webmanifest").write_bytes(
         (web / "public" / "manifest.webmanifest").read_bytes())
     (static / "index.html").write_bytes((web / "index.html").read_bytes())
+    (static / "fonts").mkdir()
+    font_path = "fonts/charis-sil-bold-latin.woff2"
+    (static / font_path).write_bytes((web / "public" / font_path).read_bytes())
     monkeypatch.setattr(app_module, "STATIC", static)
     client = TestClient(create_app(config), base_url="http://127.0.0.1:8766")
     manifest = client.get("/manifest.webmanifest")
     assert manifest.status_code == 200
     assert manifest.headers["content-type"].startswith("application/manifest+json")
     assert manifest.json()["display"] == "fullscreen"
+    font = client.get("/" + font_path)
+    assert font.status_code == 200
+    assert font.headers["content-type"] == "font/woff2"
     page = client.get("/")
     assert page.status_code == 200
     assert 'name="mobile-web-app-capable" content="yes"' in page.text

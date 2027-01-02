@@ -96,8 +96,10 @@ if TYPE_CHECKING:
 
 STATIC = Path(__file__).parent / "static"
 # Starlette's StaticFiles guesses from mimetypes; .webmanifest is otherwise
-# application/octet-stream, which browsers refuse as a PWA manifest.
+# application/octet-stream, which browsers refuse as a PWA manifest. Some
+# Safari/WebKit versions also need the explicit font type for local .woff2 files.
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 class _Static(StaticFiles):

@@ -123,8 +123,8 @@ test("every icon in the bar has an explicit size", async () => {
 
 test("the header shows the app version from pyproject.toml", () => {
   bar();
-  expect(screen.getByText("v1.2.2")).toBeInTheDocument();
-  expect(screen.getByLabelText("LORE sürüm 1.2.2")).toBeInTheDocument();
+  expect(screen.getByText("v1.2.3")).toBeInTheDocument();
+  expect(screen.getByLabelText("LORE sürüm 1.2.3")).toBeInTheDocument();
 });
 
 test("the world selector sits in the scope chip's popover: it lists each world and All worlds and reports a choice", async () => {

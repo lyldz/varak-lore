@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Reader, headingAt } from "./Reader";
@@ -122,12 +122,87 @@ describe("Okuyucu", () => {
     open();
     await screen.findByText("First block of 1.");
     await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Sans" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Geniş" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Sayfalar" }));
+    const dialog = screen.getByRole("dialog", { name: "Metin ayarları" });
+    await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Yazı tipi" }), "sans");
+    await userEvent.click(within(within(dialog).getByRole("group", { name: "Satır genişliği" })).getByRole("button", { name: "Geniş" }));
+    await userEvent.click(within(within(dialog).getByRole("group", { name: "Okuma" })).getByRole("button", { name: "Sayfalar" }));
     expect(loadText()).toMatchObject({ family: "sans", width: "wide", mode: "pages" });
     expect(localStorage.getItem(TEXT_KEY)).toContain("pages");
     expect(document.querySelector(".pages-clip")).not.toBeNull();
+  });
+
+  it("offers compact size, font, spacing, width and alignment controls, and resets to defaults", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
+    const dialog = screen.getByRole("dialog", { name: "Metin ayarları" });
+    expect(within(dialog).getByText("18 px")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Yazıyı büyüt" }));
+    expect(loadText().size).toBe(19);
+    expect(within(dialog).getByText("19 px")).toBeInTheDocument();
+    let content = document.querySelector(".reader-content") as HTMLElement;
+    expect(content.style.fontSize).toBe("19px");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Yazıyı küçült" }));
+    expect(loadText().size).toBe(18);
+
+    await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Yazı tipi" }), "literata");
+    expect(loadText().family).toBe("literata");
+    content = document.querySelector(".reader-content") as HTMLElement;
+    expect(content.style.fontFamily).toContain("Literata");
+    expect(content).toHaveClass("align-left");
+
+    await userEvent.click(within(within(dialog).getByRole("group", { name: "Satır aralığı" })).getByRole("button", { name: "Geniş" }));
+    expect(loadText().lineHeight).toBe("loose");
+    expect(content.style.lineHeight).toBe("2.05");
+    await userEvent.click(within(within(dialog).getByRole("group", { name: "Hizalama" })).getByRole("button", { name: "İki yana" }));
+    expect(loadText().align).toBe("justify");
+    expect(content.style.textAlign).toBe("justify");
+    expect(content).toHaveClass("align-justify");
+    await userEvent.click(within(within(dialog).getByRole("group", { name: "Hizalama" })).getByRole("button", { name: "Sola" }));
+    expect(loadText().align).toBe("left");
+    expect(content.style.textAlign).toBe("left");
+    expect(content).toHaveClass("align-left");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Sıfırla" }));
+    expect(loadText()).toEqual(DEFAULT_TEXT);
+    content = document.querySelector(".reader-content") as HTMLElement;
+    expect(content.style.fontFamily).toContain("Newsreader");
+    expect(content.style.lineHeight).toBe("1.75");
+    expect(content.style.textAlign).toBe("justify");
+  });
+
+  it("disables the font size step at the limits", async () => {
+    localStorage.setItem(TEXT_KEY, JSON.stringify({ ...DEFAULT_TEXT, size: 14 }));
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
+    expect(screen.getByRole("button", { name: "Yazıyı küçült" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Yazıyı büyüt" })).toBeEnabled();
+  });
+
+  it("shows the Aa panel as a body dialog, toggles from Aa, and closes on Escape or a press outside", async () => {
+    open();
+    await screen.findByText("First block of 1.");
+    const trigger = screen.getByRole("button", { name: "Metin ayarları" });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "Metin ayarları" });
+    expect(dialog.parentElement).toBe(document.body);
+    expect(dialog).toHaveClass("aa-panel");
+    await userEvent.click(trigger);
+    expect(screen.queryByRole("dialog", { name: "Metin ayarları" })).toBeNull();
+    await userEvent.click(trigger);
+    expect(screen.getByRole("dialog", { name: "Metin ayarları" })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "Metin ayarları" })).toBeNull();
+    expect(document.activeElement).not.toBe(trigger);
+    await userEvent.click(trigger);
+    const windowKey = vi.fn();
+    window.addEventListener("keydown", windowKey);
+    await userEvent.keyboard("{Escape}");
+    window.removeEventListener("keydown", windowKey);
+    expect(screen.queryByRole("dialog", { name: "Metin ayarları" })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(windowKey).not.toHaveBeenCalled();
   });
 
   it("says when a chapter cannot be opened, and tries again", async () => {
@@ -283,6 +358,25 @@ describe("Sayfalar", () => {
     await screen.findByText("First block of 1.");
     await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
     expect(screen.getByRole("checkbox", { name: /Sayfa çevirme animasyonu/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("resetting text settings clears the saved page-turn animation choice", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse"), addEventListener() {}, removeEventListener() {} }));
+    saveText({ ...DEFAULT_TEXT, mode: "pages", turnAnim: true });
+    open();
+    await screen.findByText("First block of 1.");
+    await userEvent.click(screen.getByRole("button", { name: "Metin ayarları" }));
+    const box = screen.getByRole("checkbox", { name: /Sayfa çevirme animasyonu/ });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    expect(loadText().turnAnim).toBe(false);
+    await userEvent.click(box);
+    expect(loadText().turnAnim).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Sıfırla" }));
+    expect(loadText()).toEqual(DEFAULT_TEXT);
+    expect("turnAnim" in loadText()).toBe(false);
+    expect(localStorage.getItem(TEXT_KEY)).not.toContain("turnAnim");
     vi.unstubAllGlobals();
   });
 

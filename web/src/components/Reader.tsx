@@ -1,10 +1,10 @@
 import { Icon } from "./icons";
 import { createPortal } from "react-dom";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api, isError } from "../api";
 import { LOADING, READER } from "../messages";
 import { Loading } from "./Loading";
-import { DEFAULT_TEXT, loadFill, loadLastBook, loadPlace, loadText, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type ReadMode, type TextSettings, type Width } from "../readerStore";
+import { DEFAULT_TEXT, fontStack, isFontFamily, LINE_HEIGHTS, loadFill, loadLastBook, loadPlace, loadText, RECOMMENDED_FONTS, saveFill, savePlace, saveText, SIZE_MAX, SIZE_MIN, type FontFamily, type LineHeight, type ReadMode, type ReaderAlign, type TextSettings, type Width } from "../readerStore";
 import type { ReaderTarget } from "../readerLink";
 import { useTouchLayout } from "../narrow";
 import { coarsePointer, usePageTurn } from "../usePageTurn";
@@ -31,6 +31,11 @@ interface View { seq: number; frac: number; page?: number; pages?: number }
 const FLASH_MS = 2600;
 // Column width in em, for one column and for each of two (a spread), by the line width chosen.
 const COLUMN_EM: Record<Width, [number, number]> = { narrow: [30, 24], medium: [38, 30], wide: [46, 36] };
+const BASE_FONTS: readonly FontFamily[] = ["serif", "sans"];
+const FONT_LABEL: Record<FontFamily, string> = {
+  serif: READER.serif, sans: READER.sans, literata: READER.literata, "charis-sil": READER.charisSil,
+  "source-serif": READER.sourceSerif, lora: READER.lora, lexend: READER.lexend,
+};
 const MAX_WINDOW = 5;          // chapters kept in the page at once; far ones are unloaded
 const NEAR = 1500;             // pixels from an end at which the next chapter is fetched (scroll)
 const WHEEL_LOCK_MS = 450;     // after a wheel turn, no other turn for this long
@@ -172,6 +177,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   // Two-page spread: chapters (by seq) that get a blank column before them so they begin on a new spread.
   const [spacers, setSpacers] = useState<number[]>([]);
   const root = useRef<HTMLElement>(null);
+  const aaWrap = useRef<HTMLDivElement>(null);
   const fullscreen = useFullscreen();
   const pickSource = useRef<"selection" | "click">("selection");
   const pending = useRef<Pending | null>(null);
@@ -388,7 +394,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     if (pages) { const step = stepOf(host); host.scrollLeft = Math.floor((host.scrollLeft + 2) / step) * step; }
     refresh();
     void check();
-  }, [range, nonce, text.size, text.family, text.width, text.mode, text.spread, cols, spacers]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [range, nonce, text.size, text.family, text.width, text.lineHeight, text.align, text.mode, text.spread, cols, spacers]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pages: one column or two, by the room there is.
   useEffect(() => {
@@ -411,7 +417,7 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     // Text set in a font that arrives late flows differently: lay it out again from the same paragraph.
     void document.fonts?.ready.then(() => { if (resting.current) { anchor.current = { key: resting.current.key, pos: 0 }; setNonce((n) => n + 1); } });
     return () => ro.disconnect();
-  }, [pages, range, text.width, text.size, text.spread]);
+  }, [pages, range, text.width, text.size, text.spread, text.family, text.lineHeight, text.align]);
 
   // Pages read on in this book: a turn, or in Scroll each screenful further down.
   const [turned, setTurned] = useState({ book: "", n: 0 });
@@ -567,10 +573,10 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
     if (!host || !range) return;
     const gap = pages ? parseFloat(getComputedStyle(host.firstElementChild ?? host).columnGap) || 0 : 0;
     const w = pages ? (host.clientWidth - gap * (cols - 1)) / cols : (host.querySelector<HTMLElement>(".reader-content")?.clientWidth ?? host.clientWidth);
-    pageKey.current = [text.mode, text.size, text.family, text.width, cols, Math.round(w), host.clientHeight].join("|");
+    pageKey.current = [text.mode, text.size, text.family, text.width, text.lineHeight, text.align, cols, Math.round(w), host.clientHeight].join("|");
     ideal.current = estimateCharsPerPage(w, host.clientHeight, text.size);
     setCharsPerPage(calibrated.current?.key === pageKey.current ? calibrated.current.value : Math.round(ideal.current * loadFill()));
-  }, [pages, range !== null, text.size, text.family, text.width, cols, nonce]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pages, range !== null, text.size, text.family, text.width, text.lineHeight, text.align, cols, nonce]);  // eslint-disable-line react-hooks/exhaustive-deps
   const entry = order?.find((e) => e.seq === view?.seq);
   useEffect(() => {
     if (!pages || !view?.pages || view.pages < 3 || !entry?.chars || calibrated.current?.key === pageKey.current) return;
@@ -606,7 +612,8 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
   const where = order && view ? bookPage(order, view.seq, view.frac, charsPerPage) : null;
   const statusText = where ? READER.statusPage(where.page, where.pages) : "";
   const content = (
-    <div className={`reader-content reader-text ${text.family} ${text.width}${pages ? " paged" : ""}`} style={{ fontSize: text.size, ["--cols" as string]: pages ? cols : 1 }}
+    <div className={`reader-content reader-text ${text.family} ${text.width} align-${text.align}${pages ? " paged" : ""}`}
+      style={{ fontSize: text.size, fontFamily: fontStack(text.family), lineHeight: LINE_HEIGHTS[text.lineHeight], textAlign: text.align, ["--cols" as string]: pages ? cols : 1 }}
       onClick={onContentClick}>
       {chapters.map((c) => <ChapterSection key={c.seq} chapter={c} pad={cols === 2 && pages && spacers.includes(c.seq)} fill={pages && NO_COLUMN_BREAK} />)}
     </div>
@@ -621,9 +628,9 @@ export function Reader({ books, worlds = [], target, onAsk, onWhat, onPositionCh
         </select>
       )}
       <span className="reader-title">{readable.length > 1 ? "" : readable.find((b) => b.id === bookId)?.title}</span>
-      <div className="aa-wrap">
+      <div className="aa-wrap" ref={aaWrap}>
         <button className="tbtn" type="button" aria-haspopup="dialog" aria-expanded={showText} aria-label={READER.textSettingsLabel} onClick={() => setShowText((o) => !o)}>{READER.textSettings}</button>
-        {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} />}
+        {showText && <TextSettingsPanel text={text} canSpread={canSpread} onChange={change} onClose={() => setShowText(false)} anchorRef={aaWrap} />}
       </div>
       {fullscreen.supported && (
         <button className="tbtn icon" type="button" aria-label={fullscreen.active ? READER.fullscreenExit : READER.fullscreen}
@@ -743,34 +750,93 @@ function chunkOfParagraph(c: ChapterText, i: number): string | undefined {
   return found ?? c.anchors?.[0]?.chunk_id;
 }
 
-function TextSettingsPanel({ text, canSpread, onChange, onClose }: { text: TextSettings; canSpread: boolean; onChange: (p: Partial<TextSettings>) => void; onClose: () => void }) {
+function TextSettingsPanel({ text, canSpread, onChange, onClose, anchorRef }:
+  { text: TextSettings; canSpread: boolean; onChange: (p: Partial<TextSettings>) => void; onClose: () => void; anchorRef: RefObject<HTMLElement> }) {
   const ref = useRef<HTMLDivElement>(null);
+  const uid = useId();
   const touch = useTouchLayout();   // on a desktop pages turn at once: there is no animation to choose
-  useEffect(() => { ref.current?.querySelector<HTMLElement>("input,button")?.focus(); }, []);
-  const families: FontFamily[] = ["serif", "sans"];
-  const widths: Width[] = ["narrow", "medium", "wide"];
-  const modes: ReadMode[] = ["scroll", "pages"];
-  return (
-    <div className="aa-panel" role="dialog" aria-label={READER.textSettingsLabel} ref={ref} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <fieldset><legend>{READER.readingMode}</legend>
-        {modes.map((m) => <label key={m}><input type="radio" name="reader-mode" checked={text.mode === m} onChange={() => onChange({ mode: m })} />{READER[m]}</label>)}
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>(".aa-seg button[aria-pressed='true'], select, button")?.focus();
+  }, []);
+  // The panel is portaled to the body (a fixed bottom sheet on phones): close on Escape or a press outside it and the Aa button.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target || ref.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+      anchorRef.current?.querySelector("button")?.focus();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose, anchorRef]);
+  const widths: readonly Width[] = ["narrow", "medium", "wide"];
+  const modes: readonly ReadMode[] = ["scroll", "pages"];
+  const heights: readonly LineHeight[] = ["tight", "relaxed", "loose"];
+  const aligns: readonly ReaderAlign[] = ["left", "justify"];
+  const panel = (
+    <div className="aa-panel" role="dialog" aria-label={READER.textSettingsLabel} ref={ref}>
+      <fieldset className="aa-field">
+        <legend>{READER.readingMode}</legend>
+        <div className="aa-seg">
+          {modes.map((m) => <button key={m} type="button" aria-pressed={text.mode === m} onClick={() => onChange({ mode: m })}>{READER[m]}</button>)}
+        </div>
       </fieldset>
-      {text.mode === "pages" && <p className="aa-hint">{READER.pagesHint}</p>}
+      <div className="aa-field">
+        <span className="aa-label" id={`${uid}-size`}>{READER.fontSize}</span>
+        <div className="aa-size" role="group" aria-labelledby={`${uid}-size`}>
+          <button type="button" aria-label={READER.sizeDown} disabled={text.size <= SIZE_MIN}
+            onClick={() => onChange({ size: Math.max(SIZE_MIN, text.size - 1) })}>−</button>
+          <output className="aa-size-value" aria-live="polite" aria-atomic="true">{text.size} px</output>
+          <button type="button" aria-label={READER.sizeUp} disabled={text.size >= SIZE_MAX}
+            onClick={() => onChange({ size: Math.min(SIZE_MAX, text.size + 1) })}>+</button>
+        </div>
+      </div>
+      <label className="aa-field">
+        <span className="aa-label">{READER.family}</span>
+        <select value={text.family} onChange={(e) => { const f = e.target.value; if (isFontFamily(f)) onChange({ family: f }); }}>
+          <optgroup label={READER.baseFonts}>
+            {BASE_FONTS.map((f) => <option key={f} value={f}>{FONT_LABEL[f]}</option>)}
+          </optgroup>
+          <optgroup label={READER.recommendedFonts}>
+            {RECOMMENDED_FONTS.map((f) => <option key={f} value={f}>{FONT_LABEL[f]}</option>)}
+          </optgroup>
+        </select>
+      </label>
+      <div className="aa-grid">
+        <fieldset className="aa-field">
+          <legend>{READER.lineHeight}</legend>
+          <div className="aa-seg">
+            {heights.map((h) => <button key={h} type="button" aria-pressed={text.lineHeight === h} onClick={() => onChange({ lineHeight: h })}>{READER[h]}</button>)}
+          </div>
+        </fieldset>
+        <fieldset className="aa-field">
+          <legend>{READER.lineWidth}</legend>
+          <div className="aa-seg">
+            {widths.map((w) => <button key={w} type="button" aria-pressed={text.width === w} onClick={() => onChange({ width: w })}>{READER[w]}</button>)}
+          </div>
+        </fieldset>
+      </div>
+      <fieldset className="aa-field">
+        <legend>{READER.align}</legend>
+        <div className="aa-seg">
+          {aligns.map((a) => <button key={a} type="button" aria-pressed={text.align === a} onClick={() => onChange({ align: a })}>{READER[a]}</button>)}
+        </div>
+      </fieldset>
       {text.mode === "pages" && touch && <label className="aa-check"><input type="checkbox" checked={text.turnAnim ?? coarsePointer()} onChange={(e) => onChange({ turnAnim: e.target.checked })} />{READER.turnAnim}</label>}
       {text.mode === "pages" && canSpread && <label className="aa-check"><input type="checkbox" checked={text.spread} onChange={(e) => onChange({ spread: e.target.checked })} />{READER.spread}</label>}
-      <label>{READER.fontSize}
-        <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={1} value={text.size} aria-valuetext={`${text.size} px`}
-          onChange={(e) => onChange({ size: Number(e.target.value) })} />
-      </label>
-      <fieldset><legend>{READER.family}</legend>
-        {families.map((f) => <label key={f}><input type="radio" name="reader-family" checked={text.family === f} onChange={() => onChange({ family: f })} />{READER[f]}</label>)}
-      </fieldset>
-      <fieldset><legend>{READER.lineWidth}</legend>
-        {widths.map((w) => <label key={w}><input type="radio" name="reader-width" checked={text.width === w} onChange={() => onChange({ width: w })} />{READER[w]}</label>)}
-      </fieldset>
-      <button className="tbtn" type="button" onClick={() => onChange(DEFAULT_TEXT)}>Sıfırla</button>
+      <button className="aa-reset" type="button" onClick={() => onChange({ ...DEFAULT_TEXT, turnAnim: undefined })}>{READER.reset}</button>
     </div>
   );
+  return createPortal(panel, document.body);
 }
 
 /** Keeps the spoiler limit with the reader: read on into the next chapter it follows by itself; further past it, "You're
