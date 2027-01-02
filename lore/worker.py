@@ -23,7 +23,8 @@ waits for Continue instead.
 
 A book that stops for its allowance (the Gemini free tier's day, the user's
 own token cap), or because its provider could not be reached or kept
-answering "too many requests per minute", is paused until a time
+answering "too many requests per minute", or because a local model ran out of
+output space (one bounded retry), is paused until a time
 (`resumable_at` on its book row, lore.orchestrator.pipeline). Its central
 job goes back to the queue with `not_before` at that time, so a worker
 resumes it on its own when it is due; Continue still queues it for now. A

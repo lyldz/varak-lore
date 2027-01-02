@@ -17,6 +17,13 @@ the web app's sweep in local mode), and Continue still means "now" for a
 short pause. After MAX_SHORT_PAUSES in a row with no progress, the book
 waits for Continue.
 
+A provider that exhausted its output cap (`ProviderOutputLimitError`) gets one
+delayed automatic retry at the same progress point (OUTPUT_LIMIT_DELAY); the
+saved chunk parts are kept and the retry resumes only the missing chunks.
+Forward progress resets the allowance, while a second stop at the same
+progress fails the book; if the retry time falls outside the nightly window it
+waits for the next opening instead.
+
 A later stage that finds completed extraction units with missing or damaged
 files (DamagedUnitsError, after a hard kill) sends the book back to
 `extract` once in the same run, which redoes exactly those units; a run
@@ -48,6 +55,7 @@ from lore.inference.gemini import (
 )
 from lore.inference.ollama import LocalServerError
 from lore.inference.providers import factory as providers
+from lore.inference.providers.base import ProviderOutputLimitError
 from lore.orchestrator import jobs, plan, schedule
 from lore.orchestrator.gemini_budget import calls_today, today
 
@@ -130,6 +138,11 @@ def cause_of(exc: BaseException | None, kind: type | tuple[type, ...]):
 FIRST_SHORT_PAUSE = timedelta(minutes=2)
 LONGEST_SHORT_PAUSE = timedelta(hours=1)
 MAX_SHORT_PAUSES = 8
+# A provider that ran out of output space (`finish_reason: length`) gets one
+# delayed automatic retry at the same progress point; forward progress resets
+# the allowance, while a second stop with no new chunks fails the book.
+OUTPUT_LIMIT_DELAY = timedelta(minutes=3)
+MAX_OUTPUT_LIMIT_RETRIES = 1
 _DETAIL_CHARS = 600
 
 UNREACHABLE = "unreachable"   # transport failure or 5xx, after retries
@@ -412,6 +425,10 @@ def _run_stages(conn: sqlite3.Connection, config: LoreConfig, book_id: str,
                 # resumes it once topped up, or on another provider.
                 jobs.stop_key(conn, book_id, CREDIT_MESSAGE, now=clock())
                 return jobs.get_job(conn, book_id)
+            if caused_by(exc, ProviderOutputLimitError):
+                _pause_output_limit(conn, config, book_id, stage.name, exc, job,
+                                    providers.label(provider), clock(), urgent)
+                return jobs.get_job(conn, book_id)
             kind, retry_after = pause_kind(exc)
             if kind == DAILY and not isinstance(exc, QuotaStop):
                 _log_failure(book_id, stage.name, exc)
@@ -472,6 +489,9 @@ def _pause(conn: sqlite3.Connection, book_id: str, stage: str, exc: BaseExceptio
     else:
         trouble = f"LORE {label} sunucusuna ulaşamıyor;"
         gave_up = f"LORE birkaç denemeden sonra {label} sunucusuna ulaşamadı."
+    # Any forward progress gives a later output-limit stop its one delayed
+    # retry again; a pause with no progress keeps that guard as it was.
+    reset_limit = 0 if _progressed(before, cur) else None
     if kind == DAILY:
         reset = jobs.next_reset_utc(now)
         if provider_error is None:  # the reserve, the token cap: their own words
@@ -484,7 +504,8 @@ def _pause(conn: sqlite3.Connection, book_id: str, stage: str, exc: BaseExceptio
             reason = (f"Duraklatıldı: {label} şimdilik daha fazla istek kabul etmiyor."
                       f" LORE Pasifik gece yarısından (\u2248 {_utc_clock(reset)} UTC) sonra"
                       f"{where}.{detail}")
-        jobs.stop_quota(conn, book_id, reason[:4000], now=now)
+        jobs.stop_quota(conn, book_id, reason[:4000], now=now,
+                        output_limit_retries=reset_limit)
         return
     retries = 1 if _progressed(before, cur) else (before.retries if before else 0) + 1
     if retries > MAX_SHORT_PAUSES:
@@ -503,4 +524,56 @@ def _pause(conn: sqlite3.Connection, book_id: str, stage: str, exc: BaseExceptio
         reason = (f"Duraklatıldı: {label} LORE'un istek gönderme hızını sınırlıyor"
                   f" (dakikalık sınır ya da yoğunluk); LORE {soon} içinde devam edecek")
     jobs.stop_quota(conn, book_id, f"{reason}{where}.{detail}"[:4000], now=now,
-                    resume_at=now + delay, retries=retries)
+                    resume_at=now + delay, retries=retries,
+                    output_limit_retries=reset_limit)
+
+
+def _pause_output_limit(conn: sqlite3.Connection, config: LoreConfig,
+                        book_id: str, stage: str, exc: BaseException,
+                        before: jobs.BookJob | None, label: str,
+                        now: datetime, urgent: bool = False) -> None:
+    """One delayed automatic retry for a provider output-limit stop, then fail.
+
+    All saved chunk parts stay where they are; the retry resumes the same unit
+    and requests only its missing chunks. Forward progress since the paused row
+    resets the allowance, so a later unrelated blip can recover once again.
+    When the retry time falls outside the nightly window it waits for the next
+    opening, as every other automatic resume does.
+    """
+    cur = jobs.get_job(conn, book_id)
+    limit = cause_of(exc, ProviderOutputLimitError)
+    if getattr(limit, "provider", None):
+        label = providers.label(limit.provider)
+    where = f" (during {stage}: {cur.done_items}/{cur.total_items})"
+    detail = f" Details: {exc}"[:_DETAIL_CHARS]
+    progressed = _progressed(before, cur)
+    used = 0 if progressed else (cur.output_limit_retries or 0)
+    if used >= MAX_OUTPUT_LIMIT_RETRIES:
+        reason = (
+            f"İşleme hata ile durdu: {label} aynı ilerlemede yeniden çıktı"
+            " sınırına takıldı; otomatik yeniden deneme hakkı tükendi. Yerel"
+            " model ayarlarından reasoning'i kapat ya da max_output_tokens"
+            f" değerini yükselt, sonra Tekrar Dene'ye bas{where}.{detail}")
+        jobs.fail(conn, book_id, reason[:4000], now=now)
+        return
+    attempts = used + 1
+    retry_at = now + OUTPUT_LIMIT_DELAY
+    if schedule.should_wait(config, retry_at, urgent=urgent):
+        resume_at = schedule.next_window_start(config, retry_at)
+        at = resume_at.astimezone(
+            schedule._zone(config.processing_window)).strftime("%H:%M")
+        reason = (
+            f"Duraklatıldı: {label} çıktısı sınırına takıldı; otomatik devam"
+            f" gece işleme penceresinde ({schedule.window_end_label(config)})"
+            f" {at} itibarıyla yapılacak{where}."
+            f" Kayıtlı parçalar korunuyor.{detail}")
+        jobs.wait_window(conn, book_id, reason[:4000], now=now,
+                         resume_at=resume_at, output_limit_retries=attempts)
+        return
+    minutes = max(1, round(OUTPUT_LIMIT_DELAY.total_seconds() / 60))
+    reason = (
+        f"Duraklatıldı: {label} çıktısı sınırına takıldı (çıktı alanı doldu);"
+        f" kısa süre sonra otomatik devam edilecek (yaklaşık {minutes} dakika"
+        f" içinde){where}. Kayıtlı parçalar korunuyor.{detail}")
+    jobs.stop_quota(conn, book_id, reason[:4000], now=now, resume_at=retry_at,
+                    retries=1, output_limit_retries=attempts)

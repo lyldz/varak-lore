@@ -399,6 +399,12 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
     (22, [lambda conn: _migrate_titles(conn)]),
     # Nightly processing window: a per-book "start now" override (lore.orchestrator.schedule).
     (23, [lambda conn: _migrate_processing_window(conn)]),
+    # Bounded auto-resume for a provider output-limit stop (lore.orchestrator.pipeline):
+    # automatic retries granted at the current progress point; reset by forward progress.
+    (
+        24,
+        [lambda conn: _migrate_output_limit_retries(conn)],
+    ),
 ]
 
 
@@ -418,6 +424,16 @@ def _migrate_processing_window(conn: sqlite3.Connection) -> None:
     cols = {row[1] for row in conn.execute("PRAGMA table_info(book_jobs)")}
     if "urgent" not in cols:
         conn.execute("ALTER TABLE book_jobs ADD COLUMN urgent INTEGER NOT NULL DEFAULT 0")
+
+
+def _migrate_output_limit_retries(conn: sqlite3.Connection) -> None:
+    """Add book_jobs.output_limit_retries once (idempotent if it already exists)."""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(book_jobs)")}
+    if "output_limit_retries" not in cols:
+        conn.execute(
+            "ALTER TABLE book_jobs ADD COLUMN"
+            " output_limit_retries INTEGER NOT NULL DEFAULT 0"
+        )
 
 
 def _migrate_reading_progress(conn: sqlite3.Connection) -> None:
