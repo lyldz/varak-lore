@@ -10,5 +10,5 @@ def test_version_matches_pyproject() -> None:
     assert lore.__version__ == pyproject["project"]["version"]
 
 
-def test_version_is_1_2_2() -> None:
-    assert lore.__version__ == "1.2.2"
+def test_version_is_1_2_3() -> None:
+    assert lore.__version__ == "1.2.3"

@@ -2,11 +2,28 @@
 // last chapter and scroll position. Storage can be unavailable (private mode): everything then just starts afresh.
 
 export type Mode = "explore" | "read";
-export type FontFamily = "serif" | "sans";
+export type FontFamily = "serif" | "sans" | "literata" | "charis-sil" | "source-serif" | "lora" | "lexend";
 export type Width = "narrow" | "medium" | "wide";
 export type ReadMode = "scroll" | "pages";
+export type LineHeight = "tight" | "relaxed" | "loose";
+export type ReaderAlign = "left" | "justify";
 // turnAnim: the page-turn animation; unset, it is on for a touch screen and off otherwise.
-export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean; turnAnim?: boolean }
+export interface TextSettings { size: number; family: FontFamily; width: Width; mode: ReadMode; spread: boolean; lineHeight: LineHeight; align: ReaderAlign; turnAnim?: boolean }
+export const FONT_FAMILIES: readonly FontFamily[] = ["serif", "sans", "literata", "charis-sil", "source-serif", "lora", "lexend"];
+// Varak's "Okuma İçin Önerilenler" list, minus Charter (it has no Turkish ğ/ş/İ glyphs).
+export const RECOMMENDED_FONTS: readonly FontFamily[] = ["literata", "charis-sil", "source-serif", "lora", "lexend"];
+export const FONT_STACKS: Record<FontFamily, string> = {
+  serif: "Newsreader, Georgia, serif",
+  sans: '"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif',
+  literata: '"Literata", Newsreader, Georgia, serif',
+  "charis-sil": '"Charis SIL", Newsreader, Georgia, serif',
+  "source-serif": '"Source Serif 4", Newsreader, Georgia, serif',
+  lora: '"Lora", Newsreader, Georgia, serif',
+  lexend: '"Lexend", "Public Sans", system-ui, sans-serif',
+};
+export const fontStack = (family: FontFamily): string => FONT_STACKS[family] ?? FONT_STACKS.serif;
+export const LINE_HEIGHTS: Record<LineHeight, number> = { tight: 1.55, relaxed: 1.75, loose: 2.05 };
+export const isFontFamily = (v: unknown): v is FontFamily => typeof v === "string" && (FONT_FAMILIES as readonly string[]).includes(v);
 // `synced`: the sync server's own timestamp of the place it last had from this browser (a push) or that was answered
 // about (a pull); remote places are compared with that, never with this browser's clock.
 export interface BookPlace { seq: number; scroll: number; at?: number; synced?: number }
@@ -19,7 +36,7 @@ export const PLACE_KEY = "lore.reader.places";
 export const LAST_BOOK_KEY = "lore.reader.book";
 export const SIZE_MIN = 14;
 export const SIZE_MAX = 28;
-export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium", mode: "pages", spread: false };
+export const DEFAULT_TEXT: TextSettings = { size: 18, family: "serif", width: "medium", mode: "pages", spread: false, lineHeight: "relaxed", align: "justify" };
 
 const get = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 const set = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* not saved */ } };
@@ -48,12 +65,16 @@ export function loadText(): TextSettings {
     const raw = JSON.parse(get(TEXT_KEY) ?? "null");
     if (!raw || typeof raw !== "object") return DEFAULT_TEXT;
     const size = Number(raw.size);
+    const mode: ReadMode = raw.mode === "scroll" ? "scroll" : "pages";
     return {
       size: Number.isFinite(size) ? Math.min(SIZE_MAX, Math.max(SIZE_MIN, size)) : DEFAULT_TEXT.size,
-      family: raw.family === "sans" ? "sans" : "serif",
+      family: isFontFamily(raw.family) ? raw.family : "serif",
       width: raw.width === "narrow" || raw.width === "wide" ? raw.width : "medium",
-      mode: raw.mode === "scroll" ? "scroll" : "pages",
+      mode,
       spread: raw.spread === true,
+      lineHeight: raw.lineHeight === "tight" || raw.lineHeight === "loose" ? raw.lineHeight : "relaxed",
+      // Older saves had no alignment: Pages was justified and Scroll was left-aligned.
+      align: raw.align === "left" || raw.align === "justify" ? raw.align : (mode === "pages" ? "justify" : "left"),
       ...(typeof raw.turnAnim === "boolean" ? { turnAnim: raw.turnAnim } : {}),
     };
   } catch { return DEFAULT_TEXT; }

@@ -1901,6 +1901,9 @@ export const SHELL = {
 export const READER = {
   region: "Okuyucu", contents: "İçindekiler", contentsHide: "İçindekileri gizle", bookLabel: "Kitap",
   textSettings: "Aa", textSettingsLabel: "Metin ayarları", fontSize: "Yazı boyutu", family: "Yazı tipi",
+  sizeDown: "Yazıyı küçült", sizeUp: "Yazıyı büyüt", lineHeight: "Satır aralığı", tight: "Sıkı", relaxed: "Rahat", loose: "Geniş",
+  align: "Hizalama", left: "Sola", justify: "İki yana", baseFonts: "Temel", recommendedFonts: "Okuma İçin Önerilenler",
+  literata: "Literata", charisSil: "Charis SIL", sourceSerif: "Source Serif 4", lora: "Lora", lexend: "Lexend", reset: "Sıfırla",
   fullscreen: "Tam ekran", fullscreenExit: "Tam ekrandan çık",
   serif: "Serif", sans: "Sans", readingMode: "Okuma", spread: "İki sayfa yan yana (geniş ekranlar)", turnAnim: "Sayfa çevirme animasyonu", frontMatterEyebrow: "Ön kısım", scroll: "Kaydır", pages: "Sayfalar",
   frontMatter: "Ön kısım", backMatter: "Arka kısım", chapterEyebrow: (n: number) => `${n}. Bölüm`,
